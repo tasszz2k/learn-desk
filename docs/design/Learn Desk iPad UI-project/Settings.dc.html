@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Learn Desk: Settings, data and backup</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#A84E30}a:hover{color:#8A3F26}
+button{font:inherit}
+</style>
+</helmet>
+<div style="width: 1180px; height: 820px; box-sizing: border-box; background: #F5F1EB; font-family: Inter, system-ui, sans-serif; color: #1F1B16; display: flex; flex-direction: column; overflow: hidden; position: relative">
+
+<header style="display: flex; align-items: center; gap: 16px; padding: 24px 24px 12px; background: #FBF8F2; border-bottom: 1px solid #E2D9CB">
+  <div style="display: flex; align-items: center; gap: 10px; width: 170px">
+    <div style="width: 36px; height: 36px; border-radius: 9px; background: #FBF8F2; border: 1px solid #E2D9CB; display: flex; align-items: center; justify-content: center">
+      <svg role="img" aria-label="ScrollLearn logo" width="30" height="30" viewBox="0 0 64 64"><rect x="14" y="16" width="36" height="3" fill="#1F1B16"></rect><rect x="14" y="26" width="28" height="3" fill="#1F1B16"></rect><rect x="14" y="36" width="32" height="3" fill="#1F1B16"></rect><path d="M 50 12 Q 60 32 50 52" fill="none" stroke="#C96442" stroke-width="3" stroke-linecap="round"></path><circle cx="50" cy="46" r="3" fill="#C96442"></circle></svg>
+    </div>
+    <span style="font-family: 'Source Serif 4', Georgia, serif; font-weight: 600; font-size: 20px">Learn Desk</span>
+  </div>
+  <nav aria-label="Main" style="flex: 1; display: flex; justify-content: center">
+    <div style="display: flex; gap: 2px; padding: 3px; background: #EFE9DF; border-radius: 13px; font-size: 14px; font-weight: 500">
+      <a href="Main.dc.html" style="height: 44px; padding: 0 14px; display: flex; align-items: center; border-radius: 999px; color: #6B6157; text-decoration: none">Study</a>
+      <a href="Decks.dc.html" style="height: 44px; padding: 0 14px; display: flex; align-items: center; border-radius: 999px; color: #6B6157; text-decoration: none">Decks</a>
+      <a href="Notebooks.dc.html" style="height: 44px; padding: 0 14px; display: flex; align-items: center; border-radius: 999px; color: #6B6157; text-decoration: none">Notebooks</a>
+      <a href="Bookmarks.dc.html" style="height: 44px; padding: 0 14px; display: flex; align-items: center; border-radius: 999px; color: #6B6157; text-decoration: none">Bookmarks</a>
+      <a href="#import" style="height: 44px; padding: 0 14px; display: flex; align-items: center; border-radius: 999px; color: #6B6157; text-decoration: none">Import</a>
+      <a href="PdfLibrary.dc.html" style="height: 44px; padding: 0 14px; display: flex; align-items: center; border-radius: 999px; color: #6B6157; text-decoration: none">PDF</a>
+      <a href="Stats.dc.html" style="height: 44px; padding: 0 14px; display: flex; align-items: center; border-radius: 999px; color: #6B6157; text-decoration: none">Statistics</a>
+      <a href="#settings" aria-current="page" style="height: 44px; padding: 0 14px; display: flex; align-items: center; border-radius: 999px; background: #FBF8F2; color: #1F1B16; text-decoration: none; box-shadow: 0 1px 2px rgba(0,0,0,0.08)">Settings</a>
+    </div>
+  </nav>
+  <div style="width: 170px; display: flex; justify-content: flex-end">
+    <button aria-label="Open sidebar" style="width: 44px; height: 44px; border-radius: 999px; border: 1px solid #E2D9CB; background: #FBF8F2; display: flex; align-items: center; justify-content: center; color: #1F1B16">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M15 4v16"></path></svg>
+    </button>
+  </div>
+</header>
+
+<main style="flex: 1; min-height: 0; display: flex; gap: 24px; padding: 24px 32px">
+  <nav aria-label="Settings sections" style="width: 220px; display: flex; flex-direction: column; gap: 2px; font-size: 15px">
+    <a href="#ai" style="height: 46px; padding: 0 14px; border-radius: 999px; display: flex; align-items: center; color: #3C342B; text-decoration: none">AI provider</a>
+    <a href="#study" style="height: 46px; padding: 0 14px; border-radius: 999px; display: flex; align-items: center; color: #3C342B; text-decoration: none">Study and voice</a>
+    <a href="#matching" style="height: 46px; padding: 0 14px; border-radius: 999px; display: flex; align-items: center; color: #3C342B; text-decoration: none">Answer matching</a>
+    <a href="#capture" style="height: 46px; padding: 0 14px; border-radius: 999px; display: flex; align-items: center; color: #3C342B; text-decoration: none">Capture and translate</a>
+    <a href="#data" aria-current="page" style="height: 46px; padding: 0 14px; border-radius: 999px; display: flex; align-items: center; background: #FBF8F2; border: 1px solid #E2D9CB; color: #1F1B16; font-weight: 600; text-decoration: none">Data and backup</a>
+    <a href="#about" style="height: 46px; padding: 0 14px; border-radius: 999px; display: flex; align-items: center; color: #3C342B; text-decoration: none">About</a>
+  </nav>
+
+  <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+    <h1 style="margin: 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 28px; font-weight: 600">Data and backup</h1>
+
+    <section style="background: #FBF8F2; border: 1px solid #E2D9CB; border-radius: 14px; padding: 18px 20px; display: flex; gap: 24px; align-items: center">
+      <div style="flex: 1">
+        <div style="font-size: 16px; font-weight: 600">Storage on this iPad</div>
+        <div style="margin-top: 4px; font-size: 14px; color: #6B6157">142 MB used: cards and notes 6 MB, PDFs 38 MB, OCR and audio cache 98 MB</div>
+      </div>
+      <span style="padding: 6px 12px; border-radius: 999px; background: #EAEEDF; color: #4F5B40; font-size: 13px; font-weight: 600; white-space: nowrap">Persistent: granted</span>
+    </section>
+
+    <section style="background: #FBF8F2; border: 1px solid #E2D9CB; border-radius: 14px; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; align-items: center; gap: 16px">
+        <div style="flex: 1">
+          <div style="font-size: 16px; font-weight: 600">Export backup</div>
+          <div style="margin-top: 4px; font-size: 14px; color: #6B6157">One JSON file with decks, cards, notebooks, bookmarks and PDF highlights. Save it to Files or AirDrop it to your Mac.</div>
+        </div>
+        <button style="height: 48px; padding: 0 20px; border-radius: 999px; border: none; background: #A84E30; color: #FFF8F2; font-size: 15px; font-weight: 600; white-space: nowrap">Export backup</button>
+      </div>
+      <label style="display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 14px; color: #3C342B">
+        <input type="checkbox" style="width: 22px; height: 22px; accent-color: #C96442">Include API keys (Gemini, ElevenLabs, Kokoro)
+      </label>
+      <div style="font-size: 13px; color: #6B6157">Last export: Dec 8, learndesk-backup-2026-12-08.json</div>
+    </section>
+
+    <section style="background: #FBF8F2; border: 1px solid #E2D9CB; border-radius: 14px; padding: 18px 20px; display: flex; align-items: center; gap: 16px">
+      <div style="flex: 1">
+        <div style="font-size: 16px; font-weight: 600">Import backup</div>
+        <div style="margin-top: 4px; font-size: 14px; color: #6B6157">Works with backups from Learn Desk and the ScrollLearn extension.</div>
+      </div>
+      <button style="height: 48px; padding: 0 20px; border-radius: 999px; border: 1px solid #D2C7B4; background: #FBF8F2; color: #1F1B16; font-size: 15px; font-weight: 500; white-space: nowrap">Choose file</button>
+    </section>
+
+    <section style="background: #FBF8F2; border: 1px solid #E8C3BD; border-radius: 14px; padding: 18px 20px; display: flex; align-items: center; gap: 16px">
+      <div style="flex: 1">
+        <div style="font-size: 16px; font-weight: 600; color: #9A3F37">Clear all data</div>
+        <div style="margin-top: 4px; font-size: 14px; color: #6B6157">Removes everything from this iPad. Export a backup first.</div>
+      </div>
+      <button style="height: 48px; padding: 0 20px; border-radius: 999px; border: 1px solid #D9A39C; background: #FBF8F2; color: #9A3F37; font-size: 15px; font-weight: 500">Clear data</button>
+    </section>
+  </div>
+</main>
+
+<div style="position: absolute; inset: 0; background: rgba(20,22,24,0.38); display: flex; align-items: center; justify-content: center">
+  <div role="dialog" aria-label="Import backup" style="width: 460px; background: #FBF8F2; border-radius: 14px; padding: 24px; box-shadow: 0 20px 50px rgba(0,0,0,0.25); display: flex; flex-direction: column; gap: 16px">
+    <div>
+      <h2 style="margin: 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 22px; font-weight: 600">Import backup?</h2>
+      <div style="margin-top: 4px; font-size: 14px; color: #6B6157">scrolllearn-backup-2026-12-10.json, from ScrollLearn 1.29.0</div>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; text-align: center">
+      <div style="padding: 12px 4px; border-radius: 12px; background: #F5F1EB"><div style="font-size: 22px; font-weight: 700">6</div><div style="font-size: 12px; color: #6B6157">Decks</div></div>
+      <div style="padding: 12px 4px; border-radius: 12px; background: #F5F1EB"><div style="font-size: 22px; font-weight: 700">612</div><div style="font-size: 12px; color: #6B6157">Cards</div></div>
+      <div style="padding: 12px 4px; border-radius: 12px; background: #F5F1EB"><div style="font-size: 22px; font-weight: 700">31</div><div style="font-size: 12px; color: #6B6157">Notebooks</div></div>
+      <div style="padding: 12px 4px; border-radius: 12px; background: #F5F1EB"><div style="font-size: 22px; font-weight: 700">248</div><div style="font-size: 12px; color: #6B6157">Bookmarks</div></div>
+      <div style="padding: 12px 4px; border-radius: 12px; background: #F5F1EB"><div style="font-size: 22px; font-weight: 700">74</div><div style="font-size: 12px; color: #6B6157">Highlights</div></div>
+      <div style="padding: 12px 4px; border-radius: 12px; background: #F5F1EB"><div style="font-size: 22px; font-weight: 700">No</div><div style="font-size: 12px; color: #6B6157">API keys</div></div>
+    </div>
+    <div style="font-size: 14px; line-height: 1.5; color: #3C342B"><strong>Merge</strong> keeps the newer copy of each record. <strong>Replace all</strong> deletes the data on this iPad first.</div>
+    <div style="display: flex; gap: 8px">
+      <button style="height: 50px; padding: 0 16px; border-radius: 999px; border: none; background: transparent; color: #3C342B; font-size: 15px; font-weight: 500">Cancel</button>
+      <button style="margin-left: auto; height: 50px; padding: 0 16px; border-radius: 999px; border: 1px solid #D9A39C; background: #FBF8F2; color: #9A3F37; font-size: 15px; font-weight: 500">Replace all</button>
+      <button style="height: 50px; padding: 0 22px; border-radius: 999px; border: none; background: #A84E30; color: #FFF8F2; font-size: 15px; font-weight: 600">Merge</button>
+    </div>
+  </div>
+</div>
+
+<div role="status" style="position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 18px; background: #1F1B16; color: #FFF8F2; border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.25); font-size: 14px; white-space: nowrap">
+  A new version is available.
+  <button style="height: 44px; padding: 0 16px; border-radius: 999px; border: none; background: #FBF8F2; color: #1F1B16; font-size: 14px; font-weight: 600">Reload</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1180,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

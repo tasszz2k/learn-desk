@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Learn Desk: Decks and cards</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#A84E30}a:hover{color:#8A3F26}
+button{font:inherit}
+.t{border-collapse:separate;border-spacing:0;overflow:clip}
+.t th,.t td{border-bottom:1px solid #EFE9DF}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:none}
+</style>
+</helmet>
+<div style="width: 1180px; height: 820px; box-sizing: border-box; background: #F5F1EB; font-family: Inter, system-ui, sans-serif; color: #1F1B16; display: flex; flex-direction: column; overflow: hidden">
+
+<header style="display: flex; align-items: center; gap: 16px; padding: 24px 24px 12px; background: #FBF8F2; border-bottom: 1px solid #E2D9CB">
+  <div style="display: flex; align-items: center; gap: 10px; width: 170px">
+    <div style="width: 36px; height: 36px; border-radius: 9px; background: #FBF8F2; border: 1px solid #E2D9CB; display: flex; align-items: center; justify-content: center">
+      <svg role="img" aria-label="ScrollLearn logo" width="30" height="30" viewBox="0 0 64 64"><rect x="14" y="16" width="36" height="3" fill="#1F1B16"></rect><rect x="14" y="26" width="28" height="3" fill="#1F1B16"></rect><rect x="14" y="36" width="32" height="3" fill="#1F1B16"></rect><path d="M 50 12 Q 60 32 50 52" fill="none" stroke="#C96442" stroke-width="3" stroke-linecap="round"></path><circle cx="50" cy="46" r="3" fill="#C96442"></circle></svg>
+    </div>
+    <span style="font-family: 'Source Serif 4', Georgia, serif; font-weight: 600; font-size: 20px">Learn Desk</span>
+  </div>
+  <nav aria-label="Main" style="flex: 1; display: flex; justify-content: center">
+    <div style="display: flex; gap: 2px; padding: 3px; background: #EFE9DF; border-radius: 13px; font-size: 14px; font-weight: 500">
+      <a href="Main.dc.html" style="height: 44px; padding: 0 14px; display: flex; align-items: center; border-radius: 999px; color: #6B6157; text-decoration: none">Study</a>
+      <a href="#decks" aria-current="page" style="height: 44px; padding: 0 14px; display: flex; align-items: center; border-radius: 999px; background: #FBF8F2; color: #1F1B16; text-decoration: none; box-shadow: 0 1px 2px rgba(0,0,0,0.08)">Decks</a>
+      <a href="Notebooks.dc.html" style="height: 44px; padding: 0 14px; display: flex; align-items: center; border-radius: 999px; color: #6B6157; text-decoration: none">Notebooks</a>
+      <a href="Bookmarks.dc.html" style="height: 44px; padding: 0 14px; display: flex; align-items: center; border-radius: 999px; color: #6B6157; text-decoration: none">Bookmarks</a>
+      <a href="#import" style="height: 44px; padding: 0 14px; display: flex; align-items: center; border-radius: 999px; color: #6B6157; text-decoration: none">Import</a>
+      <a href="PdfLibrary.dc.html" style="height: 44px; padding: 0 14px; display: flex; align-items: center; border-radius: 999px; color: #6B6157; text-decoration: none">PDF</a>
+      <a href="Stats.dc.html" style="height: 44px; padding: 0 14px; display: flex; align-items: center; border-radius: 999px; color: #6B6157; text-decoration: none">Statistics</a>
+      <a href="Settings.dc.html" style="height: 44px; padding: 0 14px; display: flex; align-items: center; border-radius: 999px; color: #6B6157; text-decoration: none">Settings</a>
+    </div>
+  </nav>
+  <div style="width: 170px; display: flex; justify-content: flex-end">
+    <button aria-label="Open sidebar" style="width: 44px; height: 44px; border-radius: 999px; border: 1px solid #E2D9CB; background: #FBF8F2; display: flex; align-items: center; justify-content: center; color: #1F1B16">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M15 4v16"></path></svg>
+    </button>
+  </div>
+</header>
+
+<main style="flex: 1; min-height: 0; display: flex; gap: 20px; padding: 20px 24px 24px">
+  <aside aria-label="Decks" style="width: 300px; background: #FBF8F2; border: 1px solid #E2D9CB; border-radius: 14px; display: flex; flex-direction: column; overflow: hidden">
+    <div style="padding: 16px; display: flex; gap: 8px; border-bottom: 1px solid #EFE9DF">
+      <label for="decksearch" style="position: absolute; left: -9999px">Search decks</label>
+      <input id="decksearch" placeholder="Search decks" style="flex: 1; min-width: 0; height: 44px; border-radius: 10px; border: 1px solid #D2C7B4; background: #F5F1EB; padding: 0 12px; font-size: 15px; font-family: Inter, sans-serif">
+      <button aria-label="New deck" style="width: 44px; height: 44px; border-radius: 999px; border: none; background: #A84E30; color: #FFF8F2; display: flex; align-items: center; justify-content: center">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>
+      </button>
+    </div>
+    <div style="padding: 8px; display: flex; flex-direction: column; gap: 2px">
+      <button style="min-height: 60px; border: none; border-radius: 11px; background: #F6E6DC; padding: 10px 12px; display: flex; align-items: center; gap: 12px; text-align: left">
+        <span style="width: 10px; height: 10px; border-radius: 50%; background: #C96442"></span>
+        <span style="flex: 1"><span style="display: block; font-size: 15px; font-weight: 600; color: #8A3F26">Spanish A2 / Verbs</span><span style="display: block; font-size: 13px; color: #8A3F26">142 cards</span></span>
+        <span style="padding: 3px 9px; border-radius: 999px; background: #A84E30; color: #FFF8F2; font-size: 12px; font-weight: 600">12 due</span>
+      </button>
+      <button style="min-height: 60px; border: none; border-radius: 11px; background: transparent; padding: 10px 12px; display: flex; align-items: center; gap: 12px; text-align: left">
+        <span style="width: 10px; height: 10px; border-radius: 50%; background: #B8923A"></span>
+        <span style="flex: 1"><span style="display: block; font-size: 15px; font-weight: 600; color: #1F1B16">Biology 101</span><span style="display: block; font-size: 13px; color: #6B6157">86 cards</span></span>
+        <span style="padding: 3px 9px; border-radius: 999px; background: #EFE9DF; color: #3C342B; font-size: 12px; font-weight: 600">8 due</span>
+      </button>
+      <button style="min-height: 60px; border: none; border-radius: 11px; background: transparent; padding: 10px 12px; display: flex; align-items: center; gap: 12px; text-align: left">
+        <span style="width: 10px; height: 10px; border-radius: 50%; background: #6E7B5C"></span>
+        <span style="flex: 1"><span style="display: block; font-size: 15px; font-weight: 600; color: #1F1B16">English idioms</span><span style="display: block; font-size: 13px; color: #6B6157">210 cards</span></span>
+        <span style="padding: 3px 9px; border-radius: 999px; background: #EFE9DF; color: #3C342B; font-size: 12px; font-weight: 600">5 due</span>
+      </button>
+      <button style="min-height: 60px; border: none; border-radius: 11px; background: transparent; padding: 10px 12px; display: flex; align-items: center; gap: 12px; text-align: left">
+        <span style="width: 10px; height: 10px; border-radius: 50%; background: #3C342B"></span>
+        <span style="flex: 1"><span style="display: block; font-size: 15px; font-weight: 600; color: #1F1B16">Kubernetes basics</span><span style="display: block; font-size: 13px; color: #6B6157">54 cards</span></span>
+        <span style="font-size: 13px; color: #6B6157">Done</span>
+      </button>
+    </div>
+  </aside>
+
+  <section style="flex: 1; min-width: 0; background: #FBF8F2; border: 1px solid #E2D9CB; border-radius: 14px; display: flex; flex-direction: column; overflow: hidden">
+    <div style="padding: 20px 24px 16px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #EFE9DF">
+      <div style="flex: 1">
+        <h1 style="margin: 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 26px; font-weight: 600">Spanish A2 / Verbs</h1>
+        <div style="margin-top: 4px; font-size: 14px; color: #6B6157">142 cards: 12 due, 18 new, 112 learning</div>
+      </div>
+      <button style="height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid #D2C7B4; background: #FBF8F2; font-size: 14px; font-weight: 500; color: #1F1B16">Study deck</button>
+      <button style="height: 44px; padding: 0 16px; border-radius: 999px; border: none; background: #A84E30; color: #FFF8F2; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 6px">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>Add card</button>
+    </div>
+    <div style="padding: 12px 24px; display: flex; gap: 8px; font-size: 13px; font-weight: 500">
+      <button style="height: 36px; padding: 0 14px; border-radius: 999px; border: none; background: #1F1B16; color: #FFF8F2">All</button>
+      <button style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #D2C7B4; background: #FBF8F2; color: #3C342B">Due</button>
+      <button style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #D2C7B4; background: #FBF8F2; color: #3C342B">New</button>
+      <button style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #D2C7B4; background: #FBF8F2; color: #3C342B">Hard</button>
+    </div>
+    <div style="padding: 0 24px; overflow: hidden">
+      <table class="t" style="width: 100%; font-size: 14px">
+        <thead>
+          <tr>
+            <th scope="col" style="width: 44%; text-align: left; padding: 10px 8px; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 500; color: #6B6157; text-transform: uppercase; letter-spacing: 0.14em">Front</th>
+            <th scope="col" style="width: 14%; text-align: left; padding: 10px 8px; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 500; color: #6B6157; text-transform: uppercase; letter-spacing: 0.14em">Type</th>
+            <th scope="col" style="width: 16%; text-align: left; padding: 10px 8px; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 500; color: #6B6157; text-transform: uppercase; letter-spacing: 0.14em">Due</th>
+            <th scope="col" style="width: 13%; text-align: right; padding: 10px 8px; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 500; color: #6B6157; text-transform: uppercase; letter-spacing: 0.14em">Interval</th>
+            <th scope="col" style="width: 13%; text-align: right; padding: 10px 8px; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 500; color: #6B6157; text-transform: uppercase; letter-spacing: 0.14em">Ease</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td style="padding: 14px 8px; font-family: 'Source Serif 4', Georgia, serif; font-size: 16px">Yo ___ al mercado cada sábado.</td><td style="padding: 14px 8px"><span style="padding: 3px 8px; border-radius: 6px; background: #F6E6DC; color: #8A3F26; font-size: 12px; font-weight: 600">Cloze</span></td><td style="padding: 14px 8px; color: #9A3F37; font-weight: 500">In 10 min</td><td style="padding: 14px 8px; text-align: right; color: #3C342B">0 d</td><td style="padding: 14px 8px; text-align: right; font-family: 'JetBrains Mono', monospace; color: #3C342B">2.30</td></tr>
+          <tr><td style="padding: 14px 8px; font-family: 'Source Serif 4', Georgia, serif; font-size: 16px">Past tense of "tener" (yo)</td><td style="padding: 14px 8px"><span style="padding: 3px 8px; border-radius: 6px; background: #EFE9DF; color: #3C342B; font-size: 12px; font-weight: 600">Text</span></td><td style="padding: 14px 8px; color: #1F1B16; font-weight: 500">Today</td><td style="padding: 14px 8px; text-align: right; color: #3C342B">3 d</td><td style="padding: 14px 8px; text-align: right; font-family: 'JetBrains Mono', monospace; color: #3C342B">2.50</td></tr>
+          <tr><td style="padding: 14px 8px; font-family: 'Source Serif 4', Georgia, serif; font-size: 16px">Which verbs are irregular in yo form?</td><td style="padding: 14px 8px"><span style="padding: 3px 8px; border-radius: 6px; background: #EFE9DF; color: #3C342B; font-size: 12px; font-weight: 600">MCQ multi</span></td><td style="padding: 14px 8px; color: #1F1B16; font-weight: 500">Today</td><td style="padding: 14px 8px; text-align: right; color: #3C342B">6 d</td><td style="padding: 14px 8px; text-align: right; font-family: 'JetBrains Mono', monospace; color: #3C342B">2.36</td></tr>
+          <tr><td style="padding: 14px 8px; font-family: 'Source Serif 4', Georgia, serif; font-size: 16px">"to choose" in Spanish</td><td style="padding: 14px 8px"><span style="padding: 3px 8px; border-radius: 6px; background: #EFE9DF; color: #3C342B; font-size: 12px; font-weight: 600">Text</span></td><td style="padding: 14px 8px; color: #6B6157">Tomorrow</td><td style="padding: 14px 8px; text-align: right; color: #3C342B">9 d</td><td style="padding: 14px 8px; text-align: right; font-family: 'JetBrains Mono', monospace; color: #3C342B">2.60</td></tr>
+          <tr><td style="padding: 14px 8px; font-family: 'Source Serif 4', Georgia, serif; font-size: 16px">Listen and type the verb</td><td style="padding: 14px 8px"><span style="padding: 3px 8px; border-radius: 6px; background: #F4EBD2; color: #6E5A20; font-size: 12px; font-weight: 600">Audio</span></td><td style="padding: 14px 8px; color: #6B6157">Dec 14</td><td style="padding: 14px 8px; text-align: right; color: #3C342B">12 d</td><td style="padding: 14px 8px; text-align: right; font-family: 'JetBrains Mono', monospace; color: #3C342B">2.70</td></tr>
+          <tr><td style="padding: 14px 8px; font-family: 'Source Serif 4', Georgia, serif; font-size: 16px">Correct form: "nosotros ___ (poder)"</td><td style="padding: 14px 8px"><span style="padding: 3px 8px; border-radius: 6px; background: #EAEEDF; color: #4F5B40; font-size: 12px; font-weight: 600">MCQ</span></td><td style="padding: 14px 8px; color: #6B6157">Dec 19</td><td style="padding: 14px 8px; text-align: right; color: #3C342B">21 d</td><td style="padding: 14px 8px; text-align: right; font-family: 'JetBrains Mono', monospace; color: #3C342B">2.80</td></tr>
+          <tr><td style="padding: 14px 8px; font-family: 'Source Serif 4', Georgia, serif; font-size: 16px">"decir" present, tú form</td><td style="padding: 14px 8px"><span style="padding: 3px 8px; border-radius: 6px; background: #EFE9DF; color: #3C342B; font-size: 12px; font-weight: 600">Text</span></td><td style="padding: 14px 8px; color: #6B6157">Jan 2</td><td style="padding: 14px 8px; text-align: right; color: #3C342B">34 d</td><td style="padding: 14px 8px; text-align: right; font-family: 'JetBrains Mono', monospace; color: #3C342B">2.95</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1180,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

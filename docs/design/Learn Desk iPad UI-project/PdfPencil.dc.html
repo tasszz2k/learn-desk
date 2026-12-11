@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Learn Desk: PDF annotation with Apple Pencil</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&amp;family=JetBrains+Mono:wght@400;500&amp;family=Caveat:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#A84E30}a:hover{color:#8A3F26}
+button{font:inherit}
+</style>
+</helmet>
+<div style="width: 1180px; height: 820px; box-sizing: border-box; background: #E6DED1; font-family: Inter, system-ui, sans-serif; color: #1F1B16; display: flex; flex-direction: column; overflow: hidden; position: relative">
+
+<header style="display: flex; align-items: center; gap: 12px; padding: 24px 16px 10px; background: #FBF8F2; border-bottom: 1px solid #E2D9CB">
+  <a href="PdfLibrary.dc.html" aria-label="Back to PDF library" style="width: 44px; height: 44px; border-radius: 999px; display: flex; align-items: center; justify-content: center; color: #1F1B16">
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"></path></svg>
+  </a>
+  <div style="min-width: 0; flex: 1">
+    <div style="font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Biology 101: Cell energy.pdf</div>
+    <div style="font-size: 12px; color: #6B6157">Page 3 of 42 · Annotating</div>
+  </div>
+
+  <div style="display: flex; align-items: center; gap: 10px; padding: 0 6px 0 14px; height: 48px; border-radius: 999px; background: #F6E6DC; border: 1px solid #EFD9CC">
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8A3F26" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"></path></svg>
+    <label for="pencilonly" style="font-size: 14px; font-weight: 500; color: #8A3F26">Pencil draws, finger scrolls</label>
+    <button id="pencilonly" role="switch" aria-checked="true" aria-label="Pencil draws, finger scrolls" style="width: 52px; height: 32px; border-radius: 999px; border: none; background: #A84E30; position: relative; padding: 0">
+      <span style="position: absolute; top: 3px; right: 3px; width: 26px; height: 26px; border-radius: 50%; background: #FBF8F2; box-shadow: 0 1px 3px rgba(0,0,0,0.2)"></span>
+    </button>
+  </div>
+
+  <button aria-label="Undo" style="width: 44px; height: 44px; border-radius: 999px; border: 1px solid #E2D9CB; background: #FBF8F2; display: flex; align-items: center; justify-content: center; color: #3C342B">
+    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"></path><path d="M4 9h11a5 5 0 0 1 0 10h-3"></path></svg>
+  </button>
+  <button aria-label="Redo" style="width: 44px; height: 44px; border-radius: 999px; border: 1px solid #E2D9CB; background: #FBF8F2; display: flex; align-items: center; justify-content: center; color: #9A8E81">
+    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"></path><path d="M20 9H9a5 5 0 0 0 0 10h3"></path></svg>
+  </button>
+  <button style="height: 44px; padding: 0 18px; border-radius: 999px; border: none; background: #1F1B16; color: #F5F1EB; font-size: 14px; font-weight: 600">Done</button>
+</header>
+
+<div style="flex: 1; min-height: 0; display: flex; justify-content: center; padding-top: 24px; position: relative; overflow: hidden">
+  <article style="width: 640px; height: 900px; background: #FFFFFF; box-shadow: 0 2px 10px rgba(0,0,0,0.1); padding: 56px 64px; box-sizing: border-box; font-family: 'Source Serif 4', Georgia, serif; font-size: 17px; line-height: 1.65; color: #2A2520; position: relative">
+    <div style="font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #6B6157; font-family: 'JetBrains Mono', monospace">Chapter 3</div>
+    <h2 style="margin: 6px 0 18px; font-size: 28px; line-height: 1.2">Energy in living cells</h2>
+    <p style="margin: 0 0 14px">Every cell needs a steady supply of energy. Plants and some bacteria make it through <span style="background: #F1DC9E; border-radius: 2px">photosynthesis</span>, a process that turns light into chemical energy stored in sugar.</p>
+    <p style="margin: 0 0 14px">Animals cannot do this. They break down food in the <span style="background: #F1DC9E; border-radius: 2px">mitochondria</span>, where oxygen helps release the energy as <span style="background: #F1DC9E; border-radius: 2px">ATP</span>. This is called cellular respiration.</p>
+    <p style="margin: 0 0 14px">The two processes form a cycle. The products of one are the inputs of the other: carbon dioxide and water go in, sugar and oxygen come out.</p>
+    <p style="margin: 0">Not all respiration needs oxygen. Yeast and muscle cells under strain use fermentation, which gives far less ATP per sugar molecule.</p>
+
+    <svg aria-hidden="true" style="position: absolute; left: 0; top: 0" width="640" height="900" viewBox="0 0 640 900">
+      <path d="M 66 121 C 120 117, 200 125, 260 119 S 330 118, 346 121" fill="none" stroke="#C96442" stroke-width="3" stroke-linecap="round"></path>
+      <path d="M 40 236 Q 30 236 30 250 L 30 304 Q 30 316 20 318 Q 30 320 30 332 L 30 386 Q 30 398 40 398" fill="none" stroke="#1F1B16" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path>
+      <path d="M 330 440 C 330 480, 300 500, 260 510" fill="none" stroke="#C96442" stroke-width="2.6" stroke-linecap="round"></path>
+      <path d="M 336 452 L 330 438 L 320 450" fill="none" stroke="#C96442" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path>
+      <text x="64" y="532" font-family="Caveat, cursive" font-size="30" font-weight="700" fill="#A84E30">respiration = reverse of photosynthesis</text>
+      <text x="64" y="568" font-family="Caveat, cursive" font-size="26" fill="#3C342B">ask in class: how much ATP from fermentation?</text>
+      <path d="M 64 578 C 140 584, 260 574, 420 580" fill="none" stroke="#6E7B5C" stroke-width="2.4" stroke-linecap="round"></path>
+      <circle cx="470" cy="612" r="7" fill="none" stroke="#A84E30" stroke-width="1.5"></circle>
+      <circle cx="470" cy="612" r="2" fill="#A84E30"></circle>
+    </svg>
+    <span style="position: absolute; left: 484px; top: 600px; padding: 3px 8px; border-radius: 999px; background: #1F1B16; color: #F5F1EB; font-family: Inter, sans-serif; font-size: 11px; line-height: 1.4">Hover preview</span>
+  </article>
+
+  <div role="toolbar" aria-label="Pencil tools" style="position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 8px; background: #FBF8F2; border: 1px solid #E2D9CB; border-radius: 999px; box-shadow: 0 4px 12px rgba(0,0,0,0.10), 0 16px 40px rgba(0,0,0,0.10)">
+    <button aria-label="Pen" aria-pressed="true" style="width: 52px; height: 52px; border-radius: 999px; border: none; background: #F6E6DC; display: flex; align-items: center; justify-content: center; color: #8A3F26">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"></path></svg>
+    </button>
+    <button aria-label="Highlighter" style="width: 52px; height: 52px; border-radius: 999px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; color: #3C342B">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11-6 6v3h9l3-3"></path><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"></path></svg>
+    </button>
+    <button aria-label="Eraser" style="width: 52px; height: 52px; border-radius: 999px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; color: #3C342B">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4-4a2 2 0 0 1 0-2.8L13.2 4a2 2 0 0 1 2.8 0l5 5a2 2 0 0 1 0 2.8L12 21z"></path><path d="M22 21H7"></path></svg>
+    </button>
+    <button aria-label="Lasso select" style="width: 52px; height: 52px; border-radius: 999px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; color: #3C342B">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="3 3"><ellipse cx="12" cy="10" rx="9" ry="6"></ellipse><path d="M7 15c-1 3 1 6 4 6" stroke-dasharray="none"></path></svg>
+    </button>
+    <button aria-label="Shapes" style="width: 52px; height: 52px; border-radius: 999px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; color: #3C342B">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="10" height="10" rx="1"></rect><circle cx="16" cy="16" r="5"></circle></svg>
+    </button>
+    <div style="width: 1px; height: 32px; background: #E2D9CB; margin: 0 4px"></div>
+    <button aria-label="Ink color" aria-pressed="true" style="width: 44px; height: 44px; border-radius: 999px; border: 2px solid #1F1B16; background: #FBF8F2; display: flex; align-items: center; justify-content: center; padding: 0"><span style="width: 24px; height: 24px; border-radius: 50%; background: #1F1B16"></span></button>
+    <button aria-label="Clay color" style="width: 44px; height: 44px; border-radius: 999px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; padding: 0"><span style="width: 24px; height: 24px; border-radius: 50%; background: #C96442"></span></button>
+    <button aria-label="Moss color" style="width: 44px; height: 44px; border-radius: 999px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; padding: 0"><span style="width: 24px; height: 24px; border-radius: 50%; background: #6E7B5C"></span></button>
+    <button aria-label="Gold color" style="width: 44px; height: 44px; border-radius: 999px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; padding: 0"><span style="width: 24px; height: 24px; border-radius: 50%; background: #B8923A"></span></button>
+    <div style="width: 1px; height: 32px; background: #E2D9CB; margin: 0 4px"></div>
+    <button aria-label="Thin stroke" style="width: 44px; height: 44px; border-radius: 999px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; padding: 0"><span style="width: 6px; height: 6px; border-radius: 50%; background: #3C342B"></span></button>
+    <button aria-label="Medium stroke" aria-pressed="true" style="width: 44px; height: 44px; border-radius: 999px; border: none; background: #EFE9DF; display: flex; align-items: center; justify-content: center; padding: 0"><span style="width: 10px; height: 10px; border-radius: 50%; background: #3C342B"></span></button>
+    <button aria-label="Thick stroke" style="width: 44px; height: 44px; border-radius: 999px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; padding: 0"><span style="width: 15px; height: 15px; border-radius: 50%; background: #3C342B"></span></button>
+  </div>
+
+  <div style="position: absolute; right: 24px; top: 24px; width: 220px; display: flex; flex-direction: column; gap: 10px">
+    <div style="background: #FBF8F2; border: 1px solid #E2D9CB; border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; font-size: 13px; line-height: 1.45; color: #3C342B">
+      <div style="font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #6B6157">Pencil Pro gestures</div>
+      <div><strong style="color: #1F1B16">Double-tap</strong> switches pen and eraser</div>
+      <div><strong style="color: #1F1B16">Squeeze</strong> opens this palette</div>
+      <div><strong style="color: #1F1B16">Hover</strong> shows where the tip lands</div>
+      <div><strong style="color: #1F1B16">Barrel roll</strong> turns the highlighter tip</div>
+      <div><strong style="color: #1F1B16">Two fingers</strong> scroll and zoom</div>
+    </div>
+  </div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1180,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

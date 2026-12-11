@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Learn Desk: PDF library</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#A84E30}a:hover{color:#8A3F26}
+button{font:inherit}
+</style>
+</helmet>
+<div style="width: 1180px; height: 820px; box-sizing: border-box; background: #F5F1EB; font-family: Inter, system-ui, sans-serif; color: #1F1B16; display: flex; flex-direction: column; overflow: hidden">
+
+<header style="display: flex; align-items: center; gap: 16px; padding: 24px 24px 12px; background: #FBF8F2; border-bottom: 1px solid #E2D9CB">
+  <div style="display: flex; align-items: center; gap: 10px; width: 170px">
+    <div style="width: 36px; height: 36px; border-radius: 9px; background: #FBF8F2; border: 1px solid #E2D9CB; display: flex; align-items: center; justify-content: center">
+      <svg role="img" aria-label="ScrollLearn logo" width="30" height="30" viewBox="0 0 64 64"><rect x="14" y="16" width="36" height="3" fill="#1F1B16"></rect><rect x="14" y="26" width="28" height="3" fill="#1F1B16"></rect><rect x="14" y="36" width="32" height="3" fill="#1F1B16"></rect><path d="M 50 12 Q 60 32 50 52" fill="none" stroke="#C96442" stroke-width="3" stroke-linecap="round"></path><circle cx="50" cy="46" r="3" fill="#C96442"></circle></svg>
+    </div>
+    <span style="font-family: 'Source Serif 4', Georgia, serif; font-weight: 600; font-size: 20px">Learn Desk</span>
+  </div>
+  <nav aria-label="Main" style="flex: 1; display: flex; justify-content: center">
+    <div style="display: flex; gap: 2px; padding: 3px; background: #EFE9DF; border-radius: 13px; font-size: 14px; font-weight: 500">
+      <a href="Main.dc.html" style="height: 44px; padding: 0 14px; display: flex; align-items: center; border-radius: 999px; color: #6B6157; text-decoration: none">Study</a>
+      <a href="Decks.dc.html" style="height: 44px; padding: 0 14px; display: flex; align-items: center; border-radius: 999px; color: #6B6157; text-decoration: none">Decks</a>
+      <a href="Notebooks.dc.html" style="height: 44px; padding: 0 14px; display: flex; align-items: center; border-radius: 999px; color: #6B6157; text-decoration: none">Notebooks</a>
+      <a href="Bookmarks.dc.html" style="height: 44px; padding: 0 14px; display: flex; align-items: center; border-radius: 999px; color: #6B6157; text-decoration: none">Bookmarks</a>
+      <a href="#import" style="height: 44px; padding: 0 14px; display: flex; align-items: center; border-radius: 999px; color: #6B6157; text-decoration: none">Import</a>
+      <a href="#pdf" aria-current="page" style="height: 44px; padding: 0 14px; display: flex; align-items: center; border-radius: 999px; background: #FBF8F2; color: #1F1B16; text-decoration: none; box-shadow: 0 1px 2px rgba(0,0,0,0.08)">PDF</a>
+      <a href="Stats.dc.html" style="height: 44px; padding: 0 14px; display: flex; align-items: center; border-radius: 999px; color: #6B6157; text-decoration: none">Statistics</a>
+      <a href="Settings.dc.html" style="height: 44px; padding: 0 14px; display: flex; align-items: center; border-radius: 999px; color: #6B6157; text-decoration: none">Settings</a>
+    </div>
+  </nav>
+  <div style="width: 170px; display: flex; justify-content: flex-end">
+    <button aria-label="Open sidebar" style="width: 44px; height: 44px; border-radius: 999px; border: 1px solid #E2D9CB; background: #FBF8F2; display: flex; align-items: center; justify-content: center; color: #1F1B16">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M15 4v16"></path></svg>
+    </button>
+  </div>
+</header>
+
+<main style="flex: 1; min-height: 0; padding: 28px 40px; display: flex; flex-direction: column; gap: 22px">
+  <div style="display: flex; align-items: flex-end; gap: 16px">
+    <div style="flex: 1">
+      <h1 style="margin: 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 30px; font-weight: 600">PDF library</h1>
+      <p style="margin: 6px 0 0; font-size: 15px; color: #6B6157">Learn Desk keeps your 20 most recent PDFs on this iPad. Highlights and notes stay with each file.</p>
+    </div>
+    <button style="height: 52px; padding: 0 22px; border-radius: 999px; border: none; background: #A84E30; color: #FFF8F2; font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 10px">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"></path><path d="M12 4v12"></path><path d="m7 9 5-5 5 5"></path></svg>Open PDF from Files</button>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px">
+    <div style="background: #FBF8F2; border: 1px solid #E2D9CB; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column">
+      <a href="PdfViewer.dc.html" style="display: block; height: 190px; background: #EFE9DF; padding: 18px 36px 0; box-sizing: border-box; text-decoration: none">
+        <span style="display: block; height: 100%; background: #FBF8F2; border-radius: 4px 4px 0 0; box-shadow: 0 1px 4px rgba(0,0,0,0.1); padding: 16px 14px; box-sizing: border-box">
+          <span style="display: block; height: 8px; width: 60%; background: #1F1B16; border-radius: 2px"></span>
+          <span style="display: block; margin-top: 12px; height: 5px; background: #D2C7B4; border-radius: 2px"></span>
+          <span style="display: block; margin-top: 6px; height: 5px; width: 80%; background: #F1DC9E; border-radius: 2px"></span>
+          <span style="display: block; margin-top: 6px; height: 5px; background: #D2C7B4; border-radius: 2px"></span>
+          <span style="display: block; margin-top: 6px; height: 5px; width: 70%; background: #D2C7B4; border-radius: 2px"></span>
+        </span>
+      </a>
+      <div style="padding: 12px 14px; display: flex; align-items: center; gap: 6px">
+        <div style="flex: 1; min-width: 0"><div style="font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Biology 101: Cell energy</div><div style="font-size: 13px; color: #6B6157">p. 3 of 42 · Today</div></div>
+        <button aria-label="More actions" style="width: 44px; height: 44px; border: none; border-radius: 999px; background: transparent; color: #6B6157; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button>
+      </div>
+    </div>
+
+    <div style="background: #FBF8F2; border: 1px solid #E2D9CB; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column">
+      <div style="height: 190px; background: #EFE9DF; padding: 18px 36px 0; box-sizing: border-box">
+        <div style="height: 100%; background: #FBF8F2; border-radius: 4px 4px 0 0; box-shadow: 0 1px 4px rgba(0,0,0,0.1); padding: 16px 14px; box-sizing: border-box">
+          <div style="height: 8px; width: 45%; background: #1F1B16; border-radius: 2px"></div>
+          <div style="margin-top: 12px; height: 5px; background: #D2C7B4; border-radius: 2px"></div>
+          <div style="margin-top: 6px; height: 5px; background: #D2C7B4; border-radius: 2px"></div>
+          <div style="margin-top: 6px; height: 5px; width: 55%; background: #D2C7B4; border-radius: 2px"></div>
+        </div>
+      </div>
+      <div style="padding: 12px 14px; display: flex; align-items: center; gap: 6px">
+        <div style="flex: 1; min-width: 0"><div style="font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Gramática española A2</div><div style="font-size: 13px; color: #6B6157">p. 58 of 210 · Yesterday</div></div>
+        <button aria-label="More actions" style="width: 44px; height: 44px; border: none; border-radius: 999px; background: transparent; color: #6B6157; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button>
+      </div>
+    </div>
+
+    <div style="background: #FBF8F2; border: 1px solid #E2D9CB; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column">
+      <div style="height: 190px; background: #EFE9DF; padding: 18px 36px 0; box-sizing: border-box; position: relative">
+        <div style="height: 100%; background: #F5F1EB; border-radius: 4px 4px 0 0; box-shadow: 0 1px 4px rgba(0,0,0,0.1); padding: 16px 14px; box-sizing: border-box">
+          <div style="height: 8px; width: 50%; background: #3C342B; border-radius: 2px"></div>
+          <div style="margin-top: 12px; height: 5px; background: #D2C7B4; border-radius: 2px"></div>
+          <div style="margin-top: 6px; height: 5px; width: 85%; background: #D2C7B4; border-radius: 2px"></div>
+        </div>
+        <span style="position: absolute; left: 12px; top: 12px; padding: 4px 8px; border-radius: 999px; background: #1F1B16; color: #FFF8F2; font-size: 11px; font-weight: 600">OCR 12 / 30</span>
+      </div>
+      <div style="padding: 12px 14px; display: flex; align-items: center; gap: 6px">
+        <div style="flex: 1; min-width: 0"><div style="font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">History handout (scan)</div><div style="font-size: 13px; color: #6B6157">p. 1 of 30 · Dec 9</div></div>
+        <button aria-label="More actions" style="width: 44px; height: 44px; border: none; border-radius: 999px; background: transparent; color: #6B6157; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button>
+      </div>
+    </div>
+
+    <div style="background: #FBF8F2; border: 1px solid #E2D9CB; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column">
+      <div style="height: 190px; background: #EFE9DF; padding: 18px 36px 0; box-sizing: border-box">
+        <div style="height: 100%; background: #FBF8F2; border-radius: 4px 4px 0 0; box-shadow: 0 1px 4px rgba(0,0,0,0.1); padding: 16px 14px; box-sizing: border-box">
+          <div style="height: 8px; width: 70%; background: #1F1B16; border-radius: 2px"></div>
+          <div style="margin-top: 12px; height: 5px; background: #D2C7B4; border-radius: 2px"></div>
+          <div style="margin-top: 6px; height: 5px; width: 40%; background: #B9D3F5; border-radius: 2px"></div>
+          <div style="margin-top: 6px; height: 5px; background: #D2C7B4; border-radius: 2px"></div>
+        </div>
+      </div>
+      <div style="padding: 12px 14px; display: flex; align-items: center; gap: 6px">
+        <div style="flex: 1; min-width: 0"><div style="font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Kubernetes in Action, ch. 2</div><div style="font-size: 13px; color: #6B6157">p. 17 of 64 · Dec 3</div></div>
+        <button aria-label="More actions" style="width: 44px; height: 44px; border: none; border-radius: 999px; background: transparent; color: #6B6157; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button>
+      </div>
+    </div>
+  </div>
+
+  <div role="menu" aria-label="File actions" style="align-self: flex-start; margin-left: 300px; margin-top: -18px; width: 230px; background: #FBF8F2; border: 1px solid #E2D9CB; border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.12); padding: 6px; display: flex; flex-direction: column">
+    <button role="menuitem" style="height: 44px; border: none; border-radius: 9px; background: transparent; text-align: left; padding: 0 12px; font-size: 15px; color: #1F1B16">Open</button>
+    <button role="menuitem" style="height: 44px; border: none; border-radius: 9px; background: transparent; text-align: left; padding: 0 12px; font-size: 15px; color: #1F1B16">Show highlights (6)</button>
+    <button role="menuitem" style="height: 44px; border: none; border-radius: 9px; background: #F6E2DE; text-align: left; padding: 0 12px; font-size: 15px; color: #9A3F37">Remove from library</button>
+  </div>
+
+  <div style="margin-top: auto; display: flex; align-items: center; gap: 12px; font-size: 14px; color: #6B6157">
+    <div style="width: 220px; height: 6px; border-radius: 3px; background: #E2D9CB"><div style="width: 22%; height: 100%; border-radius: 3px; background: #C96442"></div></div>
+    4 of 20 slots used · 38 MB
+  </div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1180,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

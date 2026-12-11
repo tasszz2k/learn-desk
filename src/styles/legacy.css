@@ -1,0 +1,247 @@
+/* Component classes ported from ScrollLearn src/index.css (.btn, .pill,
+ * .eyebrow, .input-editorial, .card-soft, .dtable, ...). Ported markup uses
+ * them; new code prefers the src/ui primitives and Tailwind tokens. */
+
+/* ----------------------------------------------------------------
+ * Typography helpers
+ * ---------------------------------------------------------------- */
+
+.serif { font-family: var(--font-serif); font-weight: 500; letter-spacing: -0.01em; }
+.display { font-family: var(--font-serif); font-weight: 500; letter-spacing: -0.025em; line-height: 1.02; }
+.mono { font-family: var(--font-mono); }
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+/* Editorial rules */
+.rule-thin { border: 0; border-top: 1px solid var(--rule); }
+.rule-thick { border: 0; border-top: 2px solid var(--ink); }
+
+/* ----------------------------------------------------------------
+ * Buttons: clay (primary), ghost (outline), dark (ink)
+ * ---------------------------------------------------------------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  font: 500 13.5px var(--font-sans);
+  border-radius: 999px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all .15s ease;
+  white-space: nowrap;
+}
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+
+.btn-clay  { background: var(--clay-deep); color: #FFF8F2; border-color: var(--clay-deep); }
+.btn-clay:hover:not(:disabled)  { background: var(--clay-dark); border-color: var(--clay-dark); }
+
+.btn-ghost { background: transparent; color: var(--ink); border-color: var(--rule-2); }
+.btn-ghost:hover:not(:disabled) { border-color: var(--ink-3); background: var(--paper-2); }
+
+.btn-dark  { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.btn-dark:hover:not(:disabled)  { background: var(--ink-2); }
+
+/* ----------------------------------------------------------------
+ * Pill / tag
+ * ---------------------------------------------------------------- */
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  font: 500 11px var(--font-mono);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  border-radius: 999px;
+  border: 1px solid var(--rule-2);
+  color: var(--ink-3);
+  background: var(--card);
+}
+.pill-clay { background: var(--clay-wash); border-color: var(--clay-tint); color: var(--clay-deep); }
+.pill-moss { background: #EAEEDF; border-color: #D6DEC0; color: #4F5B40; }
+.pill-ink  { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.pill-gold { background: #F4EBD2; border-color: #E5D5A8; color: #6E5A20; }
+
+/* ----------------------------------------------------------------
+ * Form inputs
+ * ---------------------------------------------------------------- */
+
+.input-editorial {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  background: var(--card);
+  border: 1px solid var(--rule-2);
+  border-radius: 10px;
+  font: 400 14px var(--font-sans);
+  color: var(--ink);
+}
+.input-editorial:focus {
+  outline: none;
+  border-color: var(--clay);
+  box-shadow: 0 0 0 3px var(--clay-tint);
+}
+.input-editorial::placeholder { color: var(--ink-4); }
+
+/* ----------------------------------------------------------------
+ * Switch (clay when on)
+ * ---------------------------------------------------------------- */
+
+.switch-editorial {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  background: var(--rule-2);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background .15s;
+  flex-shrink: 0;
+  border: none;
+  padding: 0;
+}
+.switch-editorial::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(0,0,0,.18);
+  transition: left .18s;
+}
+.switch-editorial.on { background: var(--clay); }
+.switch-editorial.on::after { left: 18px; }
+
+/* ----------------------------------------------------------------
+ * Card surfaces
+ * ---------------------------------------------------------------- */
+
+.card-soft { background: var(--card); border: 1px solid var(--rule); border-radius: 14px; }
+.card-flat { background: var(--card); border: 1px solid var(--rule); }
+
+/* ----------------------------------------------------------------
+ * Data table
+ * ---------------------------------------------------------------- */
+
+.dtable { width: 100%; border-collapse: collapse; font-size: 13px; }
+.dtable th {
+  text-align: left;
+  font: 500 11px var(--font-mono);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--rule);
+}
+.dtable td {
+  padding: 12px 12px;
+  border-bottom: 1px solid var(--rule);
+  color: var(--ink-2);
+  vertical-align: middle;
+}
+.dtable tr:last-child td { border-bottom: none; }
+.dtable tr:hover td { background: var(--paper-2); }
+.dtable.no-row-hover tr:hover td { background: transparent; }
+
+/* ----------------------------------------------------------------
+ * Misc: bar, links, stat numerals, ascii block
+ * ---------------------------------------------------------------- */
+
+.bar { height: 4px; background: var(--rule); border-radius: 999px; overflow: hidden; }
+.bar > i { display: block; height: 100%; background: var(--clay); }
+
+.ulink {
+  color: var(--ink);
+  text-decoration: none;
+  border-bottom: 1px solid var(--ink-3);
+  padding-bottom: 1px;
+  cursor: pointer;
+}
+.ulink:hover { border-bottom-color: var(--clay); color: var(--clay-deep); }
+
+.stat-num {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: 56px;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: var(--ink);
+}
+
+.ascii {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre;
+  color: var(--ink-2);
+}
+
+/* Drop cap */
+.dropcap::first-letter {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: 3.4em;
+  float: left;
+  line-height: .85;
+  margin: 6px 8px 0 0;
+  color: var(--clay);
+}
+
+/* ----------------------------------------------------------------
+ * Animations
+ * ---------------------------------------------------------------- */
+
+@keyframes fadeIn  { from { opacity: 0; } to { opacity: 1; } }
+@keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes slideDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+
+.animate-fade-in   { animation: fadeIn 0.3s ease-out forwards; }
+.animate-slide-up  { animation: slideUp 0.3s ease-out forwards; }
+.animate-slide-down{ animation: slideDown 0.3s ease-out forwards; }
+
+/* Diagonal shimmer for in-progress bars; the gradient slides forever so the
+ * bar never looks stuck even when its width is holding steady.
+ */
+@keyframes progressShimmer {
+  from { background-position: 0 0; }
+  to   { background-position: 28px 0; }
+}
+
+.progress-bar-track {
+  position: relative;
+  height: 8px;
+  background: rgba(184,146,58,.18);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.progress-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 600ms ease-out;
+  background-color: var(--clay);
+  background-image: linear-gradient(
+    45deg,
+    rgba(255,255,255,.20) 25%,
+    transparent 25%,
+    transparent 50%,
+    rgba(255,255,255,.20) 50%,
+    rgba(255,255,255,.20) 75%,
+    transparent 75%,
+    transparent
+  );
+  background-size: 28px 28px;
+  animation: progressShimmer 900ms linear infinite;
+}

@@ -1,0 +1,114 @@
+{
+  "artboards": [
+    {
+      "file": "Main.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1180,
+      "h": 820,
+      "title": "Study session (landscape)"
+    },
+    {
+      "file": "PdfViewer.dc.html",
+      "x": 1260,
+      "y": 0,
+      "w": 1180,
+      "h": 820,
+      "title": "PDF viewer: touch capture"
+    },
+    {
+      "file": "PdfDrawer.dc.html",
+      "x": 2520,
+      "y": 0,
+      "w": 1180,
+      "h": 820,
+      "title": "PDF viewer + sidebar (split view)"
+    },
+    {
+      "file": "Decks.dc.html",
+      "x": 0,
+      "y": 940,
+      "w": 1180,
+      "h": 820,
+      "title": "Decks and cards"
+    },
+    {
+      "file": "Notebooks.dc.html",
+      "x": 1260,
+      "y": 940,
+      "w": 1180,
+      "h": 820,
+      "title": "Notebooks"
+    },
+    {
+      "file": "Bookmarks.dc.html",
+      "x": 2520,
+      "y": 940,
+      "w": 1180,
+      "h": 820,
+      "title": "Bookmarks"
+    },
+    {
+      "file": "PdfLibrary.dc.html",
+      "x": 0,
+      "y": 1880,
+      "w": 1180,
+      "h": 820,
+      "title": "PDF library"
+    },
+    {
+      "file": "Stats.dc.html",
+      "x": 1260,
+      "y": 1880,
+      "w": 1180,
+      "h": 820,
+      "title": "Statistics"
+    },
+    {
+      "file": "Settings.dc.html",
+      "x": 2520,
+      "y": 1880,
+      "w": 1180,
+      "h": 820,
+      "title": "Settings: Data and backup"
+    },
+    {
+      "file": "PortraitStudy.dc.html",
+      "x": 3780,
+      "y": 0,
+      "w": 820,
+      "h": 1180,
+      "title": "Portrait: study"
+    },
+    {
+      "file": "PdfPencil.dc.html",
+      "x": 0,
+      "y": 2820,
+      "w": 1180,
+      "h": 820,
+      "title": "PDF viewer: Apple Pencil annotation"
+    }
+  ],
+  "annotations": [
+    {
+      "id": "title",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 4600,
+      "text": "Learn Desk: iPad PWA screens",
+      "kind": "title1"
+    },
+    {
+      "id": "intro",
+      "x": 4680,
+      "y": 0,
+      "w": 360,
+      "text": "Target: iPad Air 11in (M4). 1180x820 pt landscape, 820x1180 portrait (2360x1640 px at 2x). Same layouts scale up to the 13in Air (1366x1024 pt). ScrollLearn theme: paper #F5F1EB, card #FBF8F2, ink #1F1B16, clay #C96442 (filled buttons #A84E30 for contrast), moss, gold. Pill buttons, mono eyebrows. Top inset 24px for the status bar. Tap targets 44px or more.\n\nApple Pencil: Scribble works in every answer field. PDF and notebook sketches: Pencil draws, finger scrolls (palm rejection). Double-tap swaps pen and eraser; hover shows the tip. Sidebar opens as a split view next to the PDF (1/3 or 1/2, drag the divider), so the PDF stays visible. Portrait: full width.",
+      "fill": "orange"
+    }
+  ],
+  "launch": {
+    "view": "canvas"
+  }
+}

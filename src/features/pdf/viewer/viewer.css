@@ -1,0 +1,364 @@
+/* PDF reader surface. The text layer itself is styled by
+ * pdfjs-dist/web/pdf_viewer.css (imported by mountPdfViewer); this file
+ * styles the desk, the page frames and the overlays on top of each page.
+ * Colors use the design tokens from src/styles/theme.css. */
+
+/* Tailwind 4 only emits the theme variables that some utility uses, so the
+ * reader keeps its own copies of the token values it needs. */
+:root {
+  --ld-pdf-desk: #E6DED1;
+  --ld-pdf-card: #FBF8F2;
+  --ld-pdf-ink: #1F1B16;
+  --ld-pdf-ink-2: #3C342B;
+  --ld-pdf-muted: #6B6157;
+  --ld-pdf-rule: #E2D9CB;
+  --ld-pdf-rule-strong: #D2C7B4;
+  --ld-pdf-on-fill: #FFF8F2;
+  --ld-pdf-clay-fill: #A84E30;
+  --ld-pdf-clay-dark: #8A3F26;
+  --ld-pdf-gold: #B8923A;
+  --ld-pdf-gold-tint: #F4EBD2;
+  --ld-pdf-gold-text: #6E5A20;
+  --ld-pdf-selection-outline: #5B95E0;
+  --ld-pdf-shadow-pop: 0 14px 36px -14px rgba(31, 27, 22, 0.28), 0 4px 12px -4px rgba(31, 27, 22, 0.12);
+}
+
+.ssv-scroller {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--ld-pdf-desk);
+}
+
+.ssv-pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  /* Bottom room so the last page clears the Pencil palette and toasts. */
+  padding: 24px 24px calc(120px + env(safe-area-inset-bottom, 0px));
+  min-width: min-content;
+}
+
+.ssv-page {
+  position: relative;
+  flex: none;
+  background: #ffffff;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+}
+
+.ssv-page canvas {
+  display: block;
+}
+
+.ssv-page .textLayer {
+  position: absolute;
+  inset: 0;
+}
+
+.ssv-page .textLayer ::selection,
+.ssv-page .ssv-ocr-layer span::selection {
+  background: rgba(185, 211, 245, 0.75);
+}
+
+/* Editing tools draw with every pointer, so the browser must not scroll or
+ * zoom on a stroke. The controller sets data-annotation-tool only when a
+ * tool other than Hand is active. */
+.ssv-page[data-annotation-tool] {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* "Pencil draws, finger scrolls": fingers pan and pinch natively; a
+ * touchstart listener cancels the scroll for stylus touches only. */
+.ssv-scroller[data-pencil-only] .ssv-page[data-annotation-tool] {
+  touch-action: pan-x pan-y pinch-zoom;
+}
+
+/* OCR overlay: transparent, selectable words built from Tesseract boxes
+ * on scanned pages. */
+.ssv-page .ssv-ocr-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  line-height: 1;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.ssv-page .ssv-ocr-layer span {
+  position: absolute;
+  white-space: pre;
+  color: transparent;
+  transform-origin: 0 0;
+  cursor: text;
+}
+
+.ssv-ocr-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 8;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--ld-pdf-ink);
+  color: var(--ld-pdf-on-fill);
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+/* Saved-text highlights. The glyphs are in the canvas below, so the box
+ * must let them show through. The fill is translucent and tuned so that over
+ * white it looks like #F1DC9E either way: with the multiply blend black text
+ * stays black, and where a browser skips the blend the text is still a dark
+ * brown under the tint. The blend is on the layer because its z-index makes
+ * it a stacking context; on the boxes it would only mix with the empty
+ * layer. Boxes ignore pointers, so the text layer stays selectable. */
+.ssv-page .ssv-hl-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  mix-blend-mode: multiply;
+}
+
+.ssv-hl-box {
+  position: absolute;
+  background: rgba(232, 197, 94, 0.6);
+  border-radius: 2px;
+}
+
+.ssv-hl-popup {
+  position: fixed;
+  z-index: 60;
+  width: max-content;
+  max-width: 340px;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  padding: 12px 14px;
+  background: var(--ld-pdf-card);
+  color: var(--ld-pdf-ink);
+  border: 1px solid var(--ld-pdf-rule);
+  border-radius: 14px;
+  box-shadow: var(--ld-pdf-shadow-pop);
+  pointer-events: none;
+  line-height: 1.4;
+}
+
+.ssv-hl-pop-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.ssv-hl-pop-translation {
+  margin-top: 3px;
+  color: var(--ld-pdf-clay-dark);
+  font-size: 14px;
+}
+
+.ssv-hl-pop-sense {
+  margin-top: 3px;
+  color: var(--ld-pdf-ink-2);
+  font-style: italic;
+  font-size: 13px;
+}
+
+.ssv-hl-pop-family {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--ld-pdf-rule);
+  color: var(--ld-pdf-muted);
+  font-size: 13px;
+}
+
+/* Pencil hover: a ring where the tip will land. */
+.ssv-hover-tip {
+  position: absolute;
+  z-index: 20;
+  border: 1.5px solid var(--tip-color, var(--ld-pdf-clay-fill));
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.ssv-hover-tip::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  margin: -2px 0 0 -2px;
+  border-radius: 50%;
+  background: var(--tip-color, var(--ld-pdf-clay-fill));
+}
+
+/* The pluck module shows its own green toast. The reader shows the design
+ * toast instead, so hide the success toast while the reader is mounted.
+ * Error toasts carry no class and stay visible. */
+html[data-ld-pdf-reader] .scrolllearn-note-toast {
+  display: none !important;
+}
+
+/* Annotation layers stay passive in Hand mode; tool bindings make single
+ * rendered annotations interactive without blocking text selection. */
+.ssv-anno-svg,
+.ssv-anno-html,
+.ssv-anno-preview-layer,
+.ssv-anno-selection-layer {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.ssv-anno-content > *,
+.ssv-anno-html-content > * {
+  cursor: move;
+}
+
+.ssv-anno-preview-layer,
+.ssv-anno-selection-layer {
+  isolation: isolate;
+}
+
+.ssv-anno-preview {
+  opacity: 0.86;
+}
+
+.ssv-anno-selection rect {
+  vector-effect: non-scaling-stroke;
+}
+
+.ssv-anno-selection circle {
+  vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.25));
+}
+
+.ssv-page:focus-visible {
+  outline: 2px solid var(--ld-pdf-selection-outline);
+  outline-offset: 2px;
+}
+
+.ssv-page[data-annotation-tool='select'],
+.ssv-page[data-annotation-tool='lasso'] {
+  cursor: default;
+}
+
+.ssv-page[data-annotation-tool='text'] {
+  cursor: text;
+}
+
+.ssv-page[data-annotation-tool='note'],
+.ssv-page[data-annotation-tool='highlight'],
+.ssv-page[data-annotation-tool='pencil'],
+.ssv-page[data-annotation-tool='highlighter'],
+.ssv-page[data-annotation-tool='rect'],
+.ssv-page[data-annotation-tool='ellipse'],
+.ssv-page[data-annotation-tool='line'],
+.ssv-page[data-annotation-tool='arrow'] {
+  cursor: crosshair;
+}
+
+.ssv-page[data-annotation-tool='eraser'] {
+  cursor: cell;
+}
+
+.ssv-lasso-delete {
+  position: absolute;
+  z-index: 9;
+  height: 44px;
+  padding: 0 16px;
+  transform: translate(-100%, calc(-100% - 6px));
+  border: none;
+  border-radius: 999px;
+  background: var(--ld-pdf-ink);
+  color: var(--ld-pdf-on-fill);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+}
+
+.ssv-anno-text {
+  min-width: 1em;
+  max-width: min(420px, calc(100% - 12px));
+  padding: 2px 4px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.82);
+  line-height: 1.25;
+}
+
+.ssv-anno-text:hover {
+  border-color: var(--ld-pdf-selection-outline);
+}
+
+.ssv-anno-note {
+  width: 28px;
+  height: 28px;
+  border: 1px solid rgba(110, 90, 32, 0.45);
+  border-radius: 4px 4px 4px 0;
+  background: var(--ld-pdf-gold-tint);
+  color: var(--ld-pdf-gold-text) !important;
+  font-size: 0 !important;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+}
+
+.ssv-anno-note::before {
+  content: 'N';
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ssv-anno-note::after {
+  content: attr(data-note-text);
+  position: absolute;
+  left: 22px;
+  top: 22px;
+  z-index: 3;
+  display: none;
+  width: max-content;
+  min-width: 140px;
+  max-width: 280px;
+  padding: 9px 10px;
+  border: 1px solid var(--ld-pdf-rule-strong);
+  border-radius: 10px;
+  background: var(--ld-pdf-card);
+  color: var(--ld-pdf-ink);
+  box-shadow: var(--ld-pdf-shadow-pop);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+  white-space: pre-wrap;
+}
+
+.ssv-anno-note:hover::after,
+.ssv-anno-note:focus::after {
+  display: block;
+}
+
+.ssv-anno-text-editor,
+.ssv-anno-note-editor {
+  padding: 8px 10px;
+  border: 2px solid var(--ld-pdf-selection-outline);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.98);
+  color: var(--ld-pdf-ink);
+  box-shadow: var(--ld-pdf-shadow-pop);
+  line-height: 1.35;
+  cursor: text;
+  outline: none;
+}
+
+.ssv-anno-note-editor {
+  border-color: var(--ld-pdf-gold);
+  background: #fffbe9;
+}

@@ -1,0 +1,246 @@
+// Free-tier rate-limit bookkeeping for the Gemini API path.
+//
+// MODEL_QUOTAS captures the per-minute (RPM) and per-day (RPD) ceilings that
+// Google AI Studio applies to a free-tier project. The numbers below were read
+// from the user's actual project view (ai.google.dev/gemini-api/docs/rate-limits)
+// and are HAND-CURATED -- do NOT regenerate from a model. Wrong numbers here
+// silently strand learners on the slow web fallback even when the API still has
+// capacity, or burn through quotas in ways that get the project flagged.
+//
+// Quotas are per-model, so a learner who switches across models can claim the
+// SUM of per-day pools (~560 RPD across the four lite-flash entries below).
+// The router's pickModel puts the newest stable model of the strategy's tier
+// (from the live list in models.ts) first, then walks these pools in an
+// order chosen by Settings -> "Auto strategy":
+//   - 'volume' (default): biggest pool first (lite -> flagships) so the day's
+//     budget lasts as long as possible.
+//   - 'quality': flagships first (gemini-3-flash etc.) to spend the 20-RPD
+//     pools on the day's first ~20 turns when the answer matters most, then
+//     drop into the lite pool for the rest of the day.
+
+import * as kv from '@/platform/kv';
+import {
+  GEMINI_API_MODELS,
+  STORAGE_KEYS,
+  type GeminiApiModelId,
+  type GeminiAutoStrategy,
+  type GeminiModelChoice,
+  type GeminiModelId,
+} from '../types';
+import { catalogView, newestStable, resolvePreferred, type GeminiModelView } from './models';
+
+export interface ModelQuota {
+  label: string;
+  rpm: number;
+  rpd: number;
+}
+
+export const MODEL_QUOTAS: Record<GeminiApiModelId, ModelQuota> = {
+  'gemini-3-flash-preview':        { label: 'gemini-3-flash-preview',        rpm: 5,  rpd: 20  },
+  'gemini-2.5-flash':              { label: 'gemini-2.5-flash',              rpm: 5,  rpd: 20  },
+  'gemini-2.5-flash-lite':         { label: 'gemini-2.5-flash-lite',         rpm: 10, rpd: 20  },
+  'gemini-3.1-flash-lite-preview': { label: 'gemini-3.1-flash-lite-preview', rpm: 15, rpd: 500 },
+};
+
+// Discovered models have no row above. Their free-tier limits are unknown,
+// so they get the most common ceiling in the table; a 429 still puts them
+// in cooldown, so a wrong guess costs one request, not a stuck learner.
+export const DEFAULT_QUOTA: Omit<ModelQuota, 'label'> = { rpm: 5, rpd: 20 };
+
+export function quotaFor(id: GeminiModelId): ModelQuota {
+  return (MODEL_QUOTAS as Record<string, ModelQuota | undefined>)[id] ?? { label: id, ...DEFAULT_QUOTA };
+}
+
+// 'volume' burns the biggest daily pool first so the long-tail of a learner's
+// day still has API capacity. 'quality' inverts that -- spend the flagships'
+// 20 RPD on the early turns when an answer matters most, then drop into lite.
+export const AUTO_ORDER: Record<GeminiAutoStrategy, ReadonlyArray<GeminiApiModelId>> = {
+  volume:  ['gemini-3.1-flash-lite-preview', 'gemini-3-flash-preview',        'gemini-2.5-flash',              'gemini-2.5-flash-lite'],
+  quality: ['gemini-3-flash-preview',        'gemini-2.5-flash',              'gemini-3.1-flash-lite-preview', 'gemini-2.5-flash-lite'],
+};
+
+const STRATEGY_TIERS = {
+  volume: ['flash-lite', 'flash'],
+  quality: ['flash', 'flash-lite'],
+} as const;
+
+// Auto walk order for one strategy: the newest stable model of the
+// strategy's tier first, so a new Google release is used with no code
+// change, then the curated pools above, then the newest stable model of the
+// other tier as a last resort. Ids missing from the view are skipped, so a
+// model Google removed is never tried.
+export function autoOrder(strategy: GeminiAutoStrategy, view: GeminiModelView): GeminiModelId[] {
+  const [primary, secondary] = STRATEGY_TIERS[strategy];
+  const listed = new Set(view.models.map(m => m.id));
+  const candidates = [
+    newestStable(view, primary)?.id,
+    ...AUTO_ORDER[strategy],
+    newestStable(view, secondary)?.id,
+  ];
+  const out: GeminiModelId[] = [];
+  for (const id of candidates) {
+    if (id && listed.has(id) && !out.includes(id)) out.push(id);
+  }
+  return out;
+}
+
+export interface ModelUsageEntry {
+  // YYYY-MM-DD UTC bucket. When a request arrives in a different bucket the
+  // dayCount resets to 0.
+  dayBucket: string;
+  dayCount: number;
+  // Unix-minute bucket (Math.floor(now / 60_000)). Resets minuteCount on roll.
+  minuteBucket: number;
+  minuteCount: number;
+  // When set in the future, the model is in cooldown after a 429 (or a long
+  // RetryInfo.retryDelay returned by the server).
+  cooldownUntil?: number;
+}
+
+export type GeminiApiUsage = Partial<Record<GeminiModelId, ModelUsageEntry>>;
+
+// Pure helpers exported so tests can pin bucket logic without touching storage.
+export function bucketUtcDay(now: number): string {
+  const d = new Date(now);
+  const yyyy = d.getUTCFullYear().toString().padStart(4, '0');
+  const mm = (d.getUTCMonth() + 1).toString().padStart(2, '0');
+  const dd = d.getUTCDate().toString().padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+export function bucketUtcMinute(now: number): number {
+  return Math.floor(now / 60_000);
+}
+
+function emptyEntry(now: number): ModelUsageEntry {
+  return {
+    dayBucket: bucketUtcDay(now),
+    dayCount: 0,
+    minuteBucket: bucketUtcMinute(now),
+    minuteCount: 0,
+  };
+}
+
+// Roll forward stale buckets so the caller never has to. Returns a fresh
+// object so callers can mutate without aliasing storage.
+function rollEntry(entry: ModelUsageEntry | undefined, now: number): ModelUsageEntry {
+  const day = bucketUtcDay(now);
+  const minute = bucketUtcMinute(now);
+  if (!entry) return emptyEntry(now);
+  const next: ModelUsageEntry = { ...entry };
+  if (next.dayBucket !== day) {
+    next.dayBucket = day;
+    next.dayCount = 0;
+  }
+  if (next.minuteBucket !== minute) {
+    next.minuteBucket = minute;
+    next.minuteCount = 0;
+  }
+  if (next.cooldownUntil != null && next.cooldownUntil <= now) {
+    delete next.cooldownUntil;
+  }
+  return next;
+}
+
+async function readUsage(): Promise<GeminiApiUsage> {
+  const stored = await kv.get(STORAGE_KEYS.GEMINI_API_USAGE);
+  const raw = stored[STORAGE_KEYS.GEMINI_API_USAGE] as unknown;
+  if (!raw || typeof raw !== 'object') return {};
+  return raw as GeminiApiUsage;
+}
+
+async function writeUsage(usage: GeminiApiUsage): Promise<void> {
+  await kv.set({ [STORAGE_KEYS.GEMINI_API_USAGE]: usage });
+}
+
+// Public read used by the Settings panel "API usage today" tile. Rolls stale
+// buckets forward so the displayed dayCount is always correct.
+export async function getUsage(now: number = Date.now()): Promise<GeminiApiUsage> {
+  const raw = await readUsage();
+  const out: GeminiApiUsage = {};
+  const ids = new Set<GeminiModelId>([...GEMINI_API_MODELS.map(m => m.id), ...Object.keys(raw)]);
+  for (const id of ids) {
+    out[id] = rollEntry(raw[id], now);
+  }
+  return out;
+}
+
+// Increment counters after a successful API call. Called by the router on a
+// 200 response (before parsing) so a parse failure doesn't double-count.
+export async function recordSuccess(model: GeminiModelId, now: number = Date.now()): Promise<void> {
+  const raw = await readUsage();
+  const entry = rollEntry(raw[model], now);
+  entry.dayCount += 1;
+  entry.minuteCount += 1;
+  raw[model] = entry;
+  await writeUsage(raw);
+}
+
+// Mark a model as rate-limited until either the server-supplied retryDelay
+// elapses or a default 65s window. The 65s default is intentionally just over
+// one minute so an RPM bounce always clears by the next bucket roll.
+export async function markRateLimited(
+  model: GeminiModelId,
+  retryDelayMs?: number,
+  now: number = Date.now(),
+): Promise<void> {
+  const raw = await readUsage();
+  const entry = rollEntry(raw[model], now);
+  const cooldownMs = Math.max(retryDelayMs ?? 0, 65_000);
+  entry.cooldownUntil = now + cooldownMs;
+  raw[model] = entry;
+  await writeUsage(raw);
+}
+
+// True if the model is below its RPM and RPD ceilings AND not currently in
+// cooldown. Pure -- callers pass an already-rolled entry.
+export function hasCapacity(
+  id: GeminiModelId,
+  entry: ModelUsageEntry,
+  now: number = Date.now(),
+): boolean {
+  const q = quotaFor(id);
+  if (entry.cooldownUntil != null && entry.cooldownUntil > now) return false;
+  if (entry.dayCount >= q.rpd) return false;
+  if (entry.minuteCount >= q.rpm) return false;
+  return true;
+}
+
+// Pure variant used by tests so they don't need a kv backend. `view` is the
+// model list (discovered or the offline catalog).
+export function pickModelFromUsage(
+  preferred: GeminiModelChoice,
+  strategy: GeminiAutoStrategy,
+  usage: GeminiApiUsage,
+  now: number = Date.now(),
+  view: GeminiModelView = catalogView(),
+): GeminiModelId | null {
+  // A pinned id that is not in the list (Google removed it, or a stale
+  // setting from an older version) runs as Auto so the learner is not
+  // stranded. The setting itself is kept in case the model comes back.
+  const effective = resolvePreferred(preferred, view).choice;
+
+  if (effective === 'auto') {
+    for (const id of autoOrder(strategy, view)) {
+      const entry = rollEntry(usage[id], now);
+      if (hasCapacity(id, entry, now)) return id;
+    }
+    return null;
+  }
+  // Explicit pin: respect it iff still under quota; otherwise null so the
+  // router reports the exhausted quota instead of silently switching models
+  // on the learner.
+  const entry = rollEntry(usage[effective], now);
+  return hasCapacity(effective, entry, now) ? effective : null;
+}
+
+// Async wrapper used by the router. Reads storage once per call.
+export async function pickModel(
+  preferred: GeminiModelChoice,
+  strategy: GeminiAutoStrategy,
+  now: number = Date.now(),
+  view: GeminiModelView = catalogView(),
+): Promise<GeminiModelId | null> {
+  const usage = await readUsage();
+  return pickModelFromUsage(preferred, strategy, usage, now, view);
+}

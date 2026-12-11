@@ -1,0 +1,272 @@
+/* Notebook surfaces: the Live (TipTap) editor, the Preview, the raw
+ * markdown textarea and the AI result text. Owned by src/features/notebooks.
+ * Typography follows Notebooks.dc.html (serif 18px body) and
+ * PdfDrawer.dc.html (16px in the sidebar). */
+
+.notebook-rich-editor .ProseMirror,
+.notebook-preview {
+  --nb-font-size: 18px;
+  --nb-line: 1.6;
+  font-family: var(--font-serif);
+  font-size: var(--nb-font-size);
+  line-height: var(--nb-line);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.notebook-compact .notebook-rich-editor .ProseMirror,
+.notebook-compact .notebook-preview {
+  --nb-font-size: 16px;
+  --nb-line: 1.55;
+}
+
+.notebook-rich-editor {
+  /* An empty note still offers a tall tap target. */
+  min-height: 40vh;
+}
+.notebook-compact .notebook-rich-editor {
+  min-height: 120px;
+}
+.notebook-rich-editor .ProseMirror {
+  outline: none;
+  min-height: 100%;
+  flex: 1;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.notebook-rich-editor-host {
+  min-height: 100%;
+}
+
+/* Block rhythm shared by Live and Preview. */
+.notebook-rich-editor .ProseMirror > * + *,
+.notebook-preview > * + * {
+  margin-top: 14px;
+}
+.notebook-compact .notebook-rich-editor .ProseMirror > * + *,
+.notebook-compact .notebook-preview > * + * {
+  margin-top: 10px;
+}
+.notebook-rich-editor .ProseMirror p,
+.notebook-preview p {
+  margin-bottom: 0;
+}
+.notebook-rich-editor .ProseMirror :is(h1, h2, h3, h4),
+.notebook-preview :is(h1, h2, h3, h4) {
+  font-family: var(--font-serif);
+  color: var(--ink);
+  font-weight: 600;
+  line-height: 1.3;
+  margin-bottom: 0;
+}
+.notebook-rich-editor .ProseMirror :is(h1, h2, h3, h4) + :is(p, ul, ol),
+.notebook-preview :is(h1, h2, h3, h4) + :is(p, ul, ol) {
+  margin-top: 8px;
+}
+.notebook-rich-editor .ProseMirror h1,
+.notebook-preview h1 { font-size: 26px; }
+.notebook-rich-editor .ProseMirror h2,
+.notebook-preview h2 { font-size: 21px; }
+.notebook-rich-editor .ProseMirror h3,
+.notebook-preview h3 { font-size: 18px; }
+.notebook-rich-editor .ProseMirror h4,
+.notebook-preview h4 { font-size: 16px; color: var(--ink-2); }
+
+.notebook-rich-editor .ProseMirror :is(ul, ol),
+.notebook-preview :is(ul, ol) {
+  margin-bottom: 0;
+  padding-left: 22px;
+}
+.notebook-rich-editor .ProseMirror ul,
+.notebook-preview ul { list-style: disc; }
+.notebook-rich-editor .ProseMirror ol,
+.notebook-preview ol { list-style: decimal; }
+.notebook-rich-editor .ProseMirror li p,
+.notebook-preview li p { margin: 0; }
+.notebook-rich-editor .ProseMirror strong,
+.notebook-preview strong { color: var(--ink); font-weight: 700; }
+
+/* Quotes, including drag-to-quote blocks from the PDF reader. */
+.notebook-rich-editor .ProseMirror blockquote,
+.notebook-preview blockquote {
+  margin-left: 0;
+  margin-right: 0;
+  margin-bottom: 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--clay-tint);
+  color: var(--ink-2);
+}
+.notebook-rich-editor .ProseMirror blockquote p + p,
+.notebook-preview blockquote p + p {
+  margin-top: 8px;
+}
+
+.notebook-rich-editor .ProseMirror a,
+.notebook-preview a {
+  color: var(--clay-deep);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+/* The "p. N" page link a quote ends with (#pdf/<docId>?page=N). */
+.notebook-rich-editor .ProseMirror a[href^="#pdf/"],
+.notebook-preview a[href^="#pdf/"] {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  margin-left: 4px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-decoration: none;
+  vertical-align: baseline;
+}
+
+.notebook-rich-editor .ProseMirror code,
+.notebook-preview code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  background: var(--paper-2);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+.notebook-rich-editor .ProseMirror pre,
+.notebook-preview pre {
+  background: var(--ink);
+  color: var(--card);
+  padding: 12px 14px;
+  border-radius: 10px;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.notebook-rich-editor .ProseMirror pre code,
+.notebook-preview pre code {
+  background: transparent;
+  padding: 0;
+  color: inherit;
+}
+
+.notebook-rich-editor .ProseMirror table,
+.notebook-preview table {
+  border-collapse: collapse;
+  width: 100%;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  table-layout: fixed;
+}
+.notebook-rich-editor .ProseMirror :is(th, td),
+.notebook-preview :is(th, td) {
+  border: 1px solid var(--rule);
+  padding: 6px 10px;
+  text-align: left;
+  vertical-align: top;
+  position: relative;
+}
+.notebook-rich-editor .ProseMirror th,
+.notebook-preview th {
+  background: var(--paper-2);
+  font-weight: 600;
+}
+
+.notebook-rich-editor .ProseMirror img,
+.notebook-preview img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 10px;
+}
+/* Saved sketches in Preview get the same frame as the Live sketch block. */
+.notebook-preview img[alt="sketch"] {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--rule-2);
+  background-color: var(--paper);
+  background-image: radial-gradient(#D2C7B4 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.notebook-rich-editor .ProseMirror hr,
+.notebook-preview hr {
+  border: none;
+  border-top: 1px solid var(--rule);
+}
+
+.notebook-rich-editor .ProseMirror ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0;
+}
+.notebook-rich-editor .ProseMirror ul[data-type="taskList"] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.notebook-rich-editor .ProseMirror ul[data-type="taskList"] li > label {
+  flex-shrink: 0;
+  margin-top: 6px;
+}
+.notebook-rich-editor .ProseMirror ul[data-type="taskList"] li > div {
+  flex: 1;
+  min-width: 0;
+}
+.notebook-preview input[type="checkbox"] {
+  margin-right: 6px;
+}
+
+/* TipTap Placeholder: the empty first paragraph shows the hint. */
+.notebook-rich-editor .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: var(--ink-4);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+.notebook-rich-editor .ProseMirror .ProseMirror-selectednode {
+  outline: 2px solid var(--clay);
+  outline-offset: 2px;
+}
+/* The sketch block brings its own frame and focus ring. */
+.notebook-rich-editor .ProseMirror .notebook-sketch.ProseMirror-selectednode,
+.notebook-rich-editor .ProseMirror .ProseMirror-selectednode:has(.notebook-sketch) {
+  outline: none;
+}
+.notebook-rich-editor .ProseMirror > [data-node-view-wrapper] + *,
+.notebook-rich-editor .ProseMirror > * + [data-node-view-wrapper] {
+  margin-top: 0;
+}
+
+/* Raw markdown (Edit view). */
+.notebook-markdown-textarea {
+  display: block;
+  width: 100%;
+  min-height: 40vh;
+  resize: none;
+  overflow: hidden;
+  border: none;
+  outline: none;
+  background: transparent;
+  padding: 0;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--ink);
+}
+
+.notebook-preview .notebook-empty {
+  color: var(--ink-3);
+  font-style: italic;
+}
+
+/* AI result card: sans 14px like the rest of the pane. */
+.notebook-preview.notebook-ai-text {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.notebook-preview.notebook-ai-text > * + * {
+  margin-top: 10px;
+}
+.notebook-preview.notebook-ai-text :is(h1, h2, h3, h4) {
+  font-family: var(--font-sans);
+  font-size: 15px;
+}

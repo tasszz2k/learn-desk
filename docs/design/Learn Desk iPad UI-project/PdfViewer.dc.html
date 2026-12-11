@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Learn Desk: PDF viewer capture</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#A84E30}a:hover{color:#8A3F26}
+button{font:inherit}
+</style>
+</helmet>
+<div style="width: 1180px; height: 820px; box-sizing: border-box; background: #E6DED1; font-family: Inter, system-ui, sans-serif; color: #1F1B16; display: flex; flex-direction: column; overflow: hidden; position: relative">
+
+<header style="display: flex; align-items: center; gap: 12px; padding: 24px 16px 10px; background: #FBF8F2; border-bottom: 1px solid #E2D9CB">
+  <a href="PdfLibrary.dc.html" aria-label="Back to PDF library" style="width: 44px; height: 44px; border-radius: 999px; display: flex; align-items: center; justify-content: center; color: #1F1B16">
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"></path></svg>
+  </a>
+  <div style="min-width: 0; width: 250px">
+    <div style="font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Biology 101: Cell energy.pdf</div>
+    <div style="font-size: 12px; color: #6B6157">Page 3 of 42</div>
+  </div>
+
+  <div role="toolbar" aria-label="Tools" style="margin: 0 auto; display: flex; gap: 2px; padding: 3px; background: #EFE9DF; border-radius: 13px">
+    <button aria-label="Hand" aria-pressed="true" style="width: 44px; height: 44px; border-radius: 999px; border: none; background: #FBF8F2; box-shadow: 0 1px 2px rgba(0,0,0,0.08); display: flex; align-items: center; justify-content: center; color: #A84E30">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V5a1.5 1.5 0 0 1 3 0v6"></path><path d="M11 11V4a1.5 1.5 0 0 1 3 0v7"></path><path d="M14 11V6a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-7 7h-1a6 6 0 0 1-5-3l-2-4a1.5 1.5 0 0 1 2.5-1.5L8 15"></path></svg>
+    </button>
+    <button aria-label="Highlight" style="width: 44px; height: 44px; border-radius: 999px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; color: #3C342B">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11-6 6v3h9l3-3"></path><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"></path></svg>
+    </button>
+    <button aria-label="Pen" style="width: 44px; height: 44px; border-radius: 999px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; color: #3C342B">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"></path></svg>
+    </button>
+    <button aria-label="Shapes" style="width: 44px; height: 44px; border-radius: 999px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; color: #3C342B">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="10" height="10" rx="1"></rect><circle cx="16" cy="16" r="5"></circle></svg>
+    </button>
+    <button aria-label="Text" style="width: 44px; height: 44px; border-radius: 999px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; color: #3C342B">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h16v3"></path><path d="M12 4v16"></path><path d="M9 20h6"></path></svg>
+    </button>
+    <button aria-label="Sticky note" style="width: 44px; height: 44px; border-radius: 999px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; color: #3C342B">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10z"></path><path d="M15 21v-6h6"></path></svg>
+    </button>
+    <button aria-label="Eraser" style="width: 44px; height: 44px; border-radius: 999px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; color: #3C342B">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4-4a2 2 0 0 1 0-2.8L13.2 4a2 2 0 0 1 2.8 0l5 5a2 2 0 0 1 0 2.8L12 21z"></path><path d="M22 21H7"></path></svg>
+    </button>
+    <div style="width: 1px; margin: 8px 4px; background: #D2C7B4"></div>
+    <button aria-label="Undo" style="width: 44px; height: 44px; border-radius: 999px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; color: #3C342B">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"></path><path d="M4 9h11a5 5 0 0 1 0 10h-3"></path></svg>
+    </button>
+    <button aria-label="Redo" style="width: 44px; height: 44px; border-radius: 999px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; color: #9A8E81">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"></path><path d="M20 9H9a5 5 0 0 0 0 10h3"></path></svg>
+    </button>
+  </div>
+
+  <div style="width: 250px; display: flex; justify-content: flex-end; gap: 8px; align-items: center">
+    <span style="padding: 6px 10px; border-radius: 999px; background: #F6E6DC; color: #8A3F26; font-size: 12px; font-weight: 600">OCR done</span>
+    <a href="PdfDrawer.dc.html" aria-label="Open sidebar" style="width: 44px; height: 44px; border-radius: 999px; border: 1px solid #E2D9CB; display: flex; align-items: center; justify-content: center; color: #1F1B16">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M15 4v16"></path></svg>
+    </a>
+  </div>
+</header>
+
+<div style="flex: 1; min-height: 0; display: flex">
+  <nav aria-label="Pages" style="width: 112px; padding: 16px 0; display: flex; flex-direction: column; align-items: center; gap: 14px; border-right: 1px solid #D2C7B4; background: #EFE9DF">
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 4px"><div style="width: 64px; height: 86px; background: #FBF8F2; border-radius: 4px; box-shadow: 0 1px 2px rgba(0,0,0,0.1)"></div><span style="font-size: 12px; color: #6B6157">2</span></div>
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 4px"><div style="width: 64px; height: 86px; background: #FBF8F2; border-radius: 4px; outline: 3px solid #C96442; outline-offset: 2px"></div><span style="font-size: 12px; font-weight: 600; color: #A84E30">3</span></div>
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 4px"><div style="width: 64px; height: 86px; background: #FBF8F2; border-radius: 4px; box-shadow: 0 1px 2px rgba(0,0,0,0.1)"></div><span style="font-size: 12px; color: #6B6157">4</span></div>
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 4px"><div style="width: 64px; height: 86px; background: #FBF8F2; border-radius: 4px; box-shadow: 0 1px 2px rgba(0,0,0,0.1)"></div><span style="font-size: 12px; color: #6B6157">5</span></div>
+  </nav>
+
+  <div style="flex: 1; min-width: 0; display: flex; justify-content: center; padding-top: 24px; overflow: hidden; position: relative">
+    <article style="width: 640px; height: 900px; background: #FFFFFF; box-shadow: 0 2px 10px rgba(0,0,0,0.1); padding: 56px 64px; box-sizing: border-box; font-family: 'Source Serif 4', Georgia, serif; font-size: 17px; line-height: 1.65; color: #2A2520">
+      <div style="font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #6B6157; font-family: 'JetBrains Mono', monospace">Chapter 3</div>
+      <h2 style="margin: 6px 0 18px; font-size: 28px; line-height: 1.2">Energy in living cells</h2>
+      <p style="margin: 0 0 14px">Every cell needs a steady supply of energy. Plants and some bacteria make it through <span style="background: #F1DC9E; border-radius: 2px">photosynthesis</span>, a process that turns light into chemical energy stored in sugar.</p>
+      <p style="margin: 0 0 14px; position: relative">Animals cannot do this. They break down food in the <span style="background: #B9D3F5; outline: 1px solid #5B95E0; position: relative">mitochondria<span style="position: absolute; left: -3px; top: -6px; width: 2px; height: 30px; background: #2F6FD6"></span><span style="position: absolute; right: -3px; top: -6px; width: 2px; height: 30px; background: #2F6FD6"></span></span>, where oxygen helps release the energy as <span style="background: #F1DC9E; border-radius: 2px">ATP</span>. This is called cellular respiration.</p>
+      <p style="margin: 0 0 14px">The two processes form a cycle. The products of one are the inputs of the other: carbon dioxide and water go in, sugar and oxygen come out.</p>
+      <p style="margin: 0">Not all respiration needs oxygen. Yeast and muscle cells under strain use fermentation, which gives far less ATP per sugar molecule.</p>
+    </article>
+
+    <div role="dialog" aria-label="Selection actions" style="position: absolute; left: 526px; top: 190px; display: flex; align-items: center; gap: 2px; padding: 4px; background: #1F1B16; border-radius: 14px; box-shadow: 0 8px 24px rgba(0,0,0,0.25)">
+      <button style="height: 44px; padding: 0 16px; border-radius: 999px; border: none; background: #A84E30; color: #FFF8F2; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21 12 16 5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>Save
+      </button>
+      <button style="height: 44px; padding: 0 14px; border-radius: 999px; border: none; background: transparent; color: #FFF8F2; font-size: 15px; font-weight: 500">Translate</button>
+      <button style="height: 44px; padding: 0 14px; border-radius: 999px; border: none; background: transparent; color: #FFF8F2; font-size: 15px; font-weight: 500">Make card</button>
+      <span style="position: absolute; left: 50%; bottom: -6px; width: 12px; height: 12px; background: #1F1B16; transform: translateX(-50%) rotate(45deg)"></span>
+    </div>
+
+    <div role="status" style="position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); width: 460px; background: #1F1B16; color: #FFF8F2; border-radius: 14px; padding: 14px 16px; display: flex; gap: 14px; align-items: flex-start; box-shadow: 0 10px 30px rgba(0,0,0,0.25)">
+      <div style="width: 36px; height: 36px; flex: none; border-radius: 10px; background: #5C684C; display: flex; align-items: center; justify-content: center">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFF8F2" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>
+      </div>
+      <div style="flex: 1; min-width: 0">
+        <div style="font-size: 15px; font-weight: 600">Saved "mitochondria"</div>
+        <div style="font-size: 14px; color: #D2C7B4; margin-top: 2px">ty thể</div>
+        <div style="font-size: 13px; color: #9A8E81; margin-top: 4px">noun: mitochondrion (sing.), mitochondrial (adj.)</div>
+      </div>
+      <a href="Bookmarks.dc.html" style="height: 44px; padding: 0 12px; display: flex; align-items: center; color: #E8B89A; font-size: 14px; font-weight: 600; text-decoration: none">View</a>
+    </div>
+  </div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1180,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
