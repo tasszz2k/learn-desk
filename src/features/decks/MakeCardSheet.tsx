@@ -22,7 +22,7 @@ const DEFAULT_NEW_DECK_NAME = 'My cards';
 // fresh body: the editor state and the deck list never leak between opens.
 export function MakeCardSheet({ open, initial, onClose, onSaved }: MakeCardSheetProps): JSX.Element {
   return (
-    <Modal open={open} onClose={onClose} title="Make card" width={640}>
+    <Modal open={open} onClose={onClose} title="Make card" width={960} closeOnBackdrop={false}>
       {open && <MakeCardBody initial={initial} onClose={onClose} onSaved={onSaved} />}
     </Modal>
   );

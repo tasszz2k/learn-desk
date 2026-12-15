@@ -30,7 +30,7 @@ export default function CardEditSheet({ card, onClose, onSaved }: CardEditSheetP
   }
 
   return (
-    <Modal open={card !== null} onClose={onClose} title="Edit card" width={640}>
+    <Modal open={card !== null} onClose={onClose} title="Edit card" width={960} closeOnBackdrop={false}>
       {card && (
         <>
           {error && <div role="alert" className="text-[13px] font-medium text-danger">{error}</div>}

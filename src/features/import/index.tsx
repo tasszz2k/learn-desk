@@ -1,7 +1,7 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import type { Route } from '@/app/route';
 import type { Deck, NewCard, ParsedCard, ParseResult } from '@/core/types';
-import { parseCSV, parseJSON, parseSimpleFormat } from '@/core/parser';
+import { parseJSON } from '@/core/parser';
 import { uniqueDeckName } from '@/core/deckNames';
 import { NO_API_KEY_ERROR, runGeminiJob } from '@/core/gemini/router';
 import { send } from '@/platform/bus';
@@ -12,8 +12,9 @@ import { Button, Card, Chip, Eyebrow, Segmented, Select, cx } from '@/ui';
 import { fieldClass } from '@/features/decks/formStyles';
 import RenderBackExtra from '@/features/study/RenderBackExtra';
 import { KIND_SHORT_LABEL, KIND_TONE } from '@/features/study/utils';
-import PromptGenerator from './PromptGenerator';
-import { PENDING_IMPORT_KEY, takePendingImport, type ImportFormat, type PendingImport } from './pendingImport';
+import PromptGenerator, { type AiJob } from './PromptGenerator';
+import { BATCH_SIZE, chunk, generateUntilValid, mergeCardBodies } from './aiRetry';
+import { PENDING_IMPORT_KEY, takePendingImport, type PendingImport } from './pendingImport';
 
 export interface ImportScreenProps {
   route: Route;
@@ -21,33 +22,12 @@ export interface ImportScreenProps {
 
 const numberFmt = new Intl.NumberFormat('en-US').format;
 
-const PLACEHOLDERS: Record<ImportFormat, string> = {
-  simple:
-`[deck:Spanish, Volume I]
-Hola|Hello
-¿Cómo estás?|How are you?
-Capital of Spain?|Madrid|Barcelona|Lisbon|Paris
-Yo ___ a la tienda.|fui   {cloze}`,
-  csv:
-`deck,kind,front,back,options,correct,tags
-Math,text,What is 2+2?,4,,,basics
-Math,mcq-single,3+3?,6,6|7|8|9,0,arithmetic`,
-  json:
-`[
+const PLACEHOLDER = `[
   { "front": "What is 2+2?", "back": "4", "kind": "text" },
-  { "front": "3+3?", "back": "6", "kind": "mcq-single", "options": ["6","7","8","9"], "correct": 0 }
-]`,
-};
+  { "front": "3+3?", "kind": "mcq-single", "options": ["6","7","8","9"], "correct": 0 }
+]`;
 
 const PREVIEW_LIMIT = 5;
-
-function parse(content: string, format: ImportFormat, separator: string): ParseResult {
-  switch (format) {
-    case 'simple': return parseSimpleFormat(content, separator);
-    case 'csv': return parseCSV(content);
-    case 'json': return parseJSON(content);
-  }
-}
 
 function correctIndices(card: ParsedCard): number[] {
   if (card.correct === undefined) return [];
@@ -56,14 +36,15 @@ function correctIndices(card: ParsedCard): number[] {
 
 type AiState =
   | { kind: 'idle' }
-  | { kind: 'running'; stage: string; chars: number }
+  | { kind: 'running'; stage: string; chars: number; attempt: number; max: number; batch: number; batches: number }
   | { kind: 'error'; message: string };
+
+// What the last AI run ended with, shown above the preview.
+type AiNote = { clean: boolean; attempts: number; batches: number; reason?: string };
 
 export default function ImportScreen(_props: ImportScreenProps) {
   const [decks, setDecks] = useState<Deck[]>([]);
-  const [format, setFormat] = useState<ImportFormat>('csv');
   const [content, setContent] = useState('');
-  const [separator, setSeparator] = useState('|');
   const [selectedDeck, setSelectedDeck] = useState('');
   const [newDeckName, setNewDeckName] = useState('');
   const [createNewDeck, setCreateNewDeck] = useState(false);
@@ -73,13 +54,10 @@ export default function ImportScreen(_props: ImportScreenProps) {
   const [result, setResult] = useState<{ success: boolean; count: number; deckId?: string; message?: string } | null>(null);
   const [showAll, setShowAll] = useState(false);
   const [expanded, setExpanded] = useState<number | null>(null);
-  const [showPrompt, setShowPrompt] = useState(false);
+  // Generating with AI is the main path. Pasting JSON by hand is ad hoc.
+  const [manualOpen, setManualOpen] = useState(false);
   const [ai, setAi] = useState<AiState>({ kind: 'idle' });
-  const separatorRef = useRef(separator);
-
-  useEffect(() => {
-    separatorRef.current = separator;
-  }, [separator]);
+  const [aiNote, setAiNote] = useState<AiNote | null>(null);
 
   const loadDecks = useCallback(async () => {
     const res = await send<Deck[]>({ type: 'get_decks' });
@@ -87,16 +65,17 @@ export default function ImportScreen(_props: ImportScreenProps) {
   }, []);
 
   const seed = useCallback((payload: PendingImport) => {
-    setFormat(payload.format);
     setContent(payload.content);
     setCreateNewDeck(true);
     setNewDeckName(payload.deckName);
     setResult(null);
     setShowAll(false);
     setExpanded(null);
-    const r = parse(payload.content, payload.format, separatorRef.current);
+    const r = parseJSON(payload.content);
     setParsed(r.cards);
     setErrors(r.errors);
+    // Leftover errors need the raw text in reach so the learner can fix it.
+    if (r.errors.length > 0) setManualOpen(true);
   }, []);
 
   useEffect(() => {
@@ -126,21 +105,19 @@ export default function ImportScreen(_props: ImportScreenProps) {
   }, [loadDecks, seed]);
 
   function handleParse() {
-    const r = parse(content, format, separator);
+    const r = parseJSON(content);
     setParsed(r.cards);
     setErrors(r.errors);
     setResult(null);
+    setAiNote(null);
     setShowAll(false);
     setExpanded(null);
   }
 
   async function handleUpload() {
-    const file = await pickFile('.txt,.csv,.json,text/plain,text/csv,application/json');
+    const file = await pickFile('.json,.txt,application/json,text/plain');
     if (!file) return;
-    const text = await file.text();
-    setContent(text);
-    if (file.name.endsWith('.json')) setFormat('json');
-    else if (file.name.endsWith('.csv')) setFormat('csv');
+    setContent(await file.text());
   }
 
   async function handleImport() {
@@ -176,6 +153,7 @@ export default function ImportScreen(_props: ImportScreenProps) {
       setParsed([]);
       setContent('');
       setErrors([]);
+      setAiNote(null);
       const list = await loadDecks();
       setDecks(list);
       setSelectedDeck(deckId);
@@ -187,28 +165,80 @@ export default function ImportScreen(_props: ImportScreenProps) {
     }
   }
 
-  async function sendToGemini(prompt: string) {
-    setAi({ kind: 'running', stage: 'Sending prompt', chars: 0 });
-    const res = await runGeminiJob(
-      { prompt, mode: 'cards' },
-      {
-        onStage: stage => {
-          if (stage === 'streaming') return;
-          setAi(prev => (prev.kind === 'running' ? { ...prev, stage: stage === 'extracting' ? 'Reading cards' : 'Waiting for Gemini' } : prev));
+  async function sendToGemini(job: AiJob) {
+    setAiNote(null);
+    // A long list in one request overruns the model's output limit, so it is
+    // cut into batches that are generated and checked one by one.
+    const batches = job.auto && job.items.length > BATCH_SIZE ? chunk(job.items, BATCH_SIZE) : null;
+    const total = batches?.length ?? 1;
+    setAi({ kind: 'running', stage: 'Sending prompt', chars: 0, attempt: 1, max: 0, batch: 1, batches: total });
+
+    const bodies: string[] = [];
+    let attempts = 0;
+    let unclean = 0;
+    let stopReason: string | undefined;
+    let firstError: string | undefined;
+
+    for (let i = 0; i < total; i++) {
+      const items = batches?.[i];
+      const outcome = await generateUntilValid({
+        prompt: items ? job.buildPrompt(items.join('\n')) : job.prompt,
+        run: runGeminiJob,
+        parse: parseJSON,
+        minCards: items ? items.length : job.auto ? job.items.length : 0,
+        callbacks: {
+          onStage: stage => {
+            if (stage === 'streaming') return;
+            setAi(prev => (prev.kind === 'running' ? { ...prev, stage: stage === 'extracting' ? 'Reading cards' : 'Waiting for Gemini' } : prev));
+          },
+          onChunk: text => setAi(prev => (prev.kind === 'running' ? { ...prev, stage: 'Writing cards', chars: text.length } : prev)),
         },
-        onChunk: text => setAi({ kind: 'running', stage: 'Writing cards', chars: text.length }),
-      },
-    );
-    if (!res.ok) {
-      setAi({ kind: 'error', message: res.error });
+        onRetry: ({ attempt, max, errorCount }) =>
+          setAi(prev => ({
+            kind: 'running',
+            stage: `Fixing ${errorCount} ${errorCount === 1 ? 'problem' : 'problems'}`,
+            chars: 0,
+            attempt,
+            max,
+            batch: prev.kind === 'running' ? prev.batch : i + 1,
+            batches: total,
+          })),
+      });
+      if (outcome.kind === 'failed') {
+        // A key or quota problem will fail every later batch too.
+        firstError = outcome.error;
+        stopReason = outcome.error;
+        break;
+      }
+      attempts += outcome.attempts;
+      bodies.push(outcome.body);
+      if (outcome.kind === 'partial') {
+        unclean++;
+        stopReason ??= outcome.reason ?? outcome.result.errors[0]?.message;
+        if (outcome.reason) break;
+      }
+      if (i + 1 < total) {
+        setAi({ kind: 'running', stage: 'Sending prompt', chars: 0, attempt: 1, max: 0, batch: i + 2, batches: total });
+      }
+    }
+
+    if (bodies.length === 0) {
+      setAi({ kind: 'error', message: firstError ?? 'Gemini returned no cards.' });
       return;
     }
-    const csv = res.csv ?? res.text;
-    const firstDeck = parseCSV(csv).cards.find(c => c.deckName)?.deckName ?? 'Gemini import';
+    const merged = mergeCardBodies(bodies);
+    const missing = total - bodies.length + merged.skipped;
+    const firstDeck = parseJSON(merged.json).cards.find(c => c.deckName)?.deckName ?? 'Gemini import';
     seed({
-      content: csv,
-      format: 'csv',
+      content: merged.json,
+      format: 'json',
       deckName: uniqueDeckName(firstDeck, new Set(decks.map(d => d.name))),
+    });
+    setAiNote({
+      clean: unclean === 0 && missing === 0,
+      attempts,
+      batches: total,
+      reason: missing > 0 ? `${missing} of ${total} batches were lost${stopReason ? `: ${stopReason}` : ''}` : stopReason,
     });
     setAi({ kind: 'idle' });
   }
@@ -218,6 +248,7 @@ export default function ImportScreen(_props: ImportScreenProps) {
     setParsed([]);
     setErrors([]);
     setResult(null);
+    setAiNote(null);
     setShowAll(false);
     setExpanded(null);
   }
@@ -226,6 +257,7 @@ export default function ImportScreen(_props: ImportScreenProps) {
   const previewCards = showAll ? parsed : parsed.slice(0, PREVIEW_LIMIT);
   const importDisabled = importing || parsed.length === 0 || (createNewDeck ? !newDeckName.trim() : !selectedDeck);
   const missingExtra = parsed.filter(c => !c.backExtra || !c.backExtra.trim()).length;
+  const hasOutput = parsed.length > 0 || errors.length > 0 || result !== null;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
@@ -233,87 +265,82 @@ export default function ImportScreen(_props: ImportScreenProps) {
         <div className="flex items-center justify-between gap-4">
           <div>
             <h1 className="m-0 font-serif text-[28px] font-semibold text-ink">Import cards</h1>
-            <p className="mt-1 mb-0 text-[15px] text-muted">Paste plain text, CSV or JSON, check the preview, then import into a deck.</p>
+            <p className="mt-1 mb-0 text-[15px] text-muted">Generate cards with AI, check the preview, then import into a deck.</p>
           </div>
-          <Button onClick={() => setShowPrompt(s => !s)} aria-expanded={showPrompt}>
-            {showPrompt ? 'Hide AI prompt' : 'AI prompt'}
+          <Button variant="ghost" onClick={() => setManualOpen(o => !o)} aria-expanded={manualOpen}>
+            {manualOpen ? 'Hide pasted JSON' : 'Paste JSON'}
           </Button>
         </div>
 
-        {showPrompt && (
-          <>
-            <PromptGenerator enableAi aiBusy={ai.kind === 'running'} onSendToAi={p => void sendToGemini(p)} />
-            {ai.kind === 'running' && (
-              <div role="status" className="flex items-center gap-3 rounded-card bg-clay-tint px-[18px] py-3.5 text-[14px] text-clay-dark">
-                <span className="size-2 animate-pulse rounded-full bg-clay" aria-hidden="true" />
-                {ai.stage}
-                {ai.chars > 0 && <span className="font-mono text-[12px]">{numberFmt(ai.chars)} characters</span>}
-              </div>
+        <PromptGenerator enableAi aiBusy={ai.kind === 'running'} onSendToAi={job => void sendToGemini(job)} />
+
+        {ai.kind === 'running' && (
+          <div role="status" className="flex items-center gap-3 rounded-card bg-clay-tint px-[18px] py-3.5 text-[14px] text-clay-dark">
+            <span className="size-2 animate-pulse rounded-full bg-clay" aria-hidden="true" />
+            {ai.batches > 1 && <span className="font-mono text-[12px]">batch {ai.batch} of {ai.batches}</span>}
+            {ai.stage}
+            {ai.max > 0 && <span className="font-mono text-[12px]">attempt {ai.attempt} of {ai.max}</span>}
+            {ai.chars > 0 && <span className="font-mono text-[12px]">{numberFmt(ai.chars)} characters</span>}
+          </div>
+        )}
+        {ai.kind === 'error' && (
+          <div role="alert" className="flex flex-wrap items-center gap-3 rounded-card bg-danger-tint px-[18px] py-3.5 text-[14px] text-danger">
+            <span className="flex-1">{ai.message}</span>
+            {ai.message === NO_API_KEY_ERROR && (
+              <Button onClick={() => go('settings')}>Open Settings</Button>
             )}
-            {ai.kind === 'error' && (
-              <div role="alert" className="flex flex-wrap items-center gap-3 rounded-card bg-danger-tint px-[18px] py-3.5 text-[14px] text-danger">
-                <span className="flex-1">{ai.message}</span>
-                {ai.message === NO_API_KEY_ERROR && (
-                  <Button onClick={() => go('settings')}>Open Settings</Button>
-                )}
-                <Button variant="ghost" onClick={() => setAi({ kind: 'idle' })}>Dismiss</Button>
-              </div>
+            <Button variant="ghost" onClick={() => setAi({ kind: 'idle' })}>Dismiss</Button>
+          </div>
+        )}
+        {aiNote && (
+          <div
+            role="status"
+            className={cx(
+              'rounded-card px-[18px] py-3.5 text-[14px] font-semibold',
+              aiNote.clean ? 'bg-moss-tint text-moss-text' : 'bg-gold-tint text-gold-text',
             )}
-          </>
+          >
+            {aiNote.clean
+              ? aiNote.attempts <= aiNote.batches
+                ? 'Gemini wrote the cards with no errors.'
+                : `Gemini fixed its own errors. Done after ${aiNote.attempts} attempts.`
+              : `Some errors remain${aiNote.reason ? ` (${aiNote.reason})` : ''}. Edit the JSON below or generate again.`}
+          </div>
         )}
 
-        <div className="grid grid-cols-[1.15fr_1fr] gap-5 portrait:grid-cols-1">
-          <Card padding={0} className="flex flex-col overflow-hidden">
-            <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-3">
-              <Eyebrow>Source</Eyebrow>
-              <Segmented<ImportFormat>
-                label="Import format"
-                value={format}
-                onChange={setFormat}
-                options={[
-                  { value: 'simple', label: 'Simple' },
-                  { value: 'csv', label: 'CSV' },
-                  { value: 'json', label: 'JSON' },
-                ]}
-              />
-            </div>
-            <label htmlFor="import-source" className="sr-only">Cards to import</label>
-            <textarea
-              id="import-source"
-              value={content}
-              onChange={e => setContent(e.target.value)}
-              placeholder={PLACEHOLDERS[format]}
-              spellCheck={false}
-              autoCapitalize="off"
-              autoCorrect="off"
-              className="min-h-[240px] w-full flex-1 resize-y border-y border-rule bg-paper px-5 py-4 font-mono text-[13px] leading-[1.7] text-ink-2 outline-none placeholder:text-disabled focus:bg-card"
-            />
-            <div className="flex flex-wrap items-center justify-between gap-2.5 px-5 py-3">
-              <span className="font-mono text-[11px] tracking-[0.06em] text-muted uppercase">
-                {numberFmt(lineCount)} {lineCount === 1 ? 'line' : 'lines'}
-                {parsed.length > 0 && `, ${numberFmt(parsed.length)} ${parsed.length === 1 ? 'card' : 'cards'} parsed`}
-              </span>
-              <div className="flex gap-2">
-                {format === 'simple' && (
-                  <label className="flex items-center gap-2 text-[13px] text-muted">
-                    Separator
-                    <span className="w-12">
-                      <input
-                        value={separator}
-                        maxLength={1}
-                        onChange={e => setSeparator(e.target.value || '|')}
-                        className={cx(fieldClass, 'h-11 px-0 py-0 text-center font-mono')}
-                      />
-                    </span>
-                  </label>
-                )}
-                <Button onClick={() => void handleUpload()}>Upload file</Button>
-                {content && <Button variant="ghost" onClick={clearAll}>Clear</Button>}
-                <Button variant="filled" onClick={handleParse} disabled={!content.trim()}>Parse</Button>
-              </div>
-            </div>
-          </Card>
+        {(manualOpen || hasOutput) && (
+          <div className={cx(manualOpen ? 'grid grid-cols-[1.15fr_1fr] gap-5 portrait:grid-cols-1' : 'flex flex-col gap-5')}>
+            {manualOpen && (
+              <Card padding={0} className="flex flex-col overflow-hidden">
+                <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-3">
+                  <Eyebrow>Pasted JSON</Eyebrow>
+                </div>
+                <label htmlFor="import-source" className="sr-only">Cards to import, as JSON</label>
+                <textarea
+                  id="import-source"
+                  value={content}
+                  onChange={e => setContent(e.target.value)}
+                  placeholder={PLACEHOLDER}
+                  spellCheck={false}
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  className="min-h-[240px] w-full flex-1 resize-y border-y border-rule bg-paper px-5 py-4 font-mono text-[13px] leading-[1.7] text-ink-2 outline-none placeholder:text-disabled focus:bg-card"
+                />
+                <div className="flex flex-wrap items-center justify-between gap-2.5 px-5 py-3">
+                  <span className="font-mono text-[11px] tracking-[0.06em] text-muted uppercase">
+                    {numberFmt(lineCount)} {lineCount === 1 ? 'line' : 'lines'}
+                    {parsed.length > 0 && `, ${numberFmt(parsed.length)} ${parsed.length === 1 ? 'card' : 'cards'} parsed`}
+                  </span>
+                  <div className="flex gap-2">
+                    <Button onClick={() => void handleUpload()}>Upload file</Button>
+                    {content && <Button variant="ghost" onClick={clearAll}>Clear</Button>}
+                    <Button variant="filled" onClick={handleParse} disabled={!content.trim()}>Parse</Button>
+                  </div>
+                </div>
+              </Card>
+            )}
 
+            {hasOutput && (
           <div className="flex flex-col gap-4">
             <Card padding={20} className="flex flex-col gap-3">
               <Eyebrow>Target deck</Eyebrow>
@@ -396,7 +423,7 @@ export default function ImportScreen(_props: ImportScreenProps) {
                 <ul className="m-0 mt-2 grid list-none gap-1 p-0">
                   {errors.slice(0, 5).map((err, i) => (
                     <li key={i} className="font-mono text-[12px] text-danger">
-                      Line {err.line}: {err.message}
+                      {err.line > 0 && `Card ${err.line}: `}{err.message}
                       {err.raw && <span className="ml-2 opacity-70">({err.raw.slice(0, 30)}...)</span>}
                     </li>
                   ))}
@@ -405,133 +432,133 @@ export default function ImportScreen(_props: ImportScreenProps) {
               </div>
             )}
           </div>
-        </div>
-
-        <Card padding={0} className="overflow-hidden">
-          <div className="flex items-center justify-between px-5 pt-4 pb-3">
-            <Eyebrow>
-              Preview{parsed.length > 0 && `: ${numberFmt(parsed.length)} ${parsed.length === 1 ? 'card' : 'cards'}`}
-            </Eyebrow>
+            )}
           </div>
-          {parsed.length === 0 ? (
-            <div className="border-t border-rule px-6 py-10 text-center text-[14px] text-muted">
-              Paste or upload cards above, then press Parse.
+        )}
+
+        {parsed.length > 0 && (
+          <Card padding={0} className="overflow-hidden">
+            <div className="flex items-center justify-between px-5 pt-4 pb-3">
+              <Eyebrow>
+                Preview{parsed.length > 0 && `: ${numberFmt(parsed.length)} ${parsed.length === 1 ? 'card' : 'cards'}`}
+              </Eyebrow>
             </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full table-fixed border-collapse text-[14px]">
-                <thead>
-                  <tr className="border-t border-rule font-mono text-[11px] font-medium tracking-[0.14em] text-muted uppercase">
-                    <th scope="col" className="w-12 px-3 py-2.5 text-left font-medium">#</th>
-                    <th scope="col" className="w-[110px] px-2 py-2.5 text-left font-medium">Type</th>
-                    <th scope="col" className="px-2 py-2.5 text-left font-medium">Front</th>
-                    <th scope="col" className="w-[24%] px-2 py-2.5 text-left font-medium">Back</th>
-                    <th scope="col" className="w-[90px] px-2 py-2.5 text-left font-medium">Notes</th>
-                    <th scope="col" className="w-[16%] px-2 py-2.5 text-left font-medium portrait:hidden">Tags</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {previewCards.map((card, i) => {
-                    const correct = correctIndices(card);
-                    const hasExtra = !!card.backExtra?.trim();
-                    const open = expanded === i;
-                    return (
-                      <Fragment key={i}>
-                        <tr
-                          tabIndex={0}
-                          aria-expanded={open}
-                          onClick={() => setExpanded(open ? null : i)}
-                          onKeyDown={e => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              setExpanded(open ? null : i);
-                            }
-                          }}
-                          className={cx('cursor-pointer border-t border-chip outline-none hover:bg-paper focus-visible:bg-paper', open && 'bg-paper')}
-                        >
-                          <td className="px-3 py-3 font-mono text-[12px] text-disabled">{String(i + 1).padStart(2, '0')}</td>
-                          <td className="px-2 py-3">
-                            <Chip tone={KIND_TONE[card.kind]} className="rounded-md px-2 py-[3px] text-[12px]">{KIND_SHORT_LABEL[card.kind]}</Chip>
-                          </td>
-                          <td className="truncate px-2 py-3 font-serif text-[15px] text-ink" title={card.front}>{card.front}</td>
-                          <td className="truncate px-2 py-3 font-serif text-[15px] text-ink-2" title={card.back}>
-                            {card.back || <span className="text-disabled">(none)</span>}
-                          </td>
-                          <td className="px-2 py-3">
-                            {hasExtra
-                              ? <Chip tone="moss" className="text-[11px]">{card.backExtra!.length} ch</Chip>
-                              : <span className="text-[12px] text-gold-text">None</span>}
-                          </td>
-                          <td className="truncate px-2 py-3 font-mono text-[12px] text-muted portrait:hidden">
-                            {card.tags && card.tags.length > 0 ? card.tags.join(', ') : ''}
-                          </td>
-                        </tr>
-                        {open && (
-                          <tr className="bg-paper">
-                            <td colSpan={6} className="px-6 pt-1 pb-5">
-                              <div className="grid grid-cols-[110px_1fr] gap-x-4 gap-y-3 text-[14px]">
-                                {card.deckName && (
-                                  <>
-                                    <Eyebrow className="pt-0.5">Deck</Eyebrow>
-                                    <div className="text-ink-2">{card.deckName}</div>
-                                  </>
-                                )}
-                                <Eyebrow className="pt-0.5">Front</Eyebrow>
-                                <div className="font-serif break-words whitespace-pre-wrap text-ink">{card.front}</div>
-                                <Eyebrow className="pt-0.5">Back</Eyebrow>
-                                <div className="font-serif break-words whitespace-pre-wrap text-ink">
-                                  {card.back || <span className="text-muted italic">(empty)</span>}
-                                </div>
-                                {card.options && card.options.length > 0 && (
-                                  <>
-                                    <Eyebrow className="pt-0.5">Options</Eyebrow>
-                                    <ol className="m-0 pl-5">
-                                      {card.options.map((opt, oi) => (
-                                        <li key={oi} className={correct.includes(oi) ? 'mb-0.5 font-semibold text-moss-text' : 'mb-0.5 text-ink-2'}>
-                                          {opt}
-                                          {correct.includes(oi) && <Chip tone="moss" className="ml-2 text-[11px]">Correct</Chip>}
-                                        </li>
-                                      ))}
-                                    </ol>
-                                  </>
-                                )}
-                                {card.canonicalAnswers && card.canonicalAnswers.length > 0 && (
-                                  <>
-                                    <Eyebrow className="pt-0.5">Accepted</Eyebrow>
-                                    <div className="font-mono text-[12px] text-ink-2">{card.canonicalAnswers.join(', ')}</div>
-                                  </>
-                                )}
-                                {card.mediaUrl && (
-                                  <>
-                                    <Eyebrow className="pt-0.5">Media</Eyebrow>
-                                    <div className="font-mono text-[12px] break-all text-ink-2">{card.mediaUrl}</div>
-                                  </>
-                                )}
-                                <Eyebrow className="pt-0.5">Notes</Eyebrow>
-                                <div>
-                                  {hasExtra
-                                    ? <RenderBackExtra text={card.backExtra!} compact />
-                                    : <span className="text-[13px] text-gold-text italic">Empty: no Notes panel in study.</span>}
-                                </div>
-                              </div>
+            {(
+              <div className="overflow-x-auto">
+                <table className="w-full table-fixed border-collapse text-[14px]">
+                  <thead>
+                    <tr className="border-t border-rule font-mono text-[11px] font-medium tracking-[0.14em] text-muted uppercase">
+                      <th scope="col" className="w-12 px-3 py-2.5 text-left font-medium">#</th>
+                      <th scope="col" className="w-[110px] px-2 py-2.5 text-left font-medium">Type</th>
+                      <th scope="col" className="px-2 py-2.5 text-left font-medium">Front</th>
+                      <th scope="col" className="w-[24%] px-2 py-2.5 text-left font-medium">Back</th>
+                      <th scope="col" className="w-[90px] px-2 py-2.5 text-left font-medium">Notes</th>
+                      <th scope="col" className="w-[16%] px-2 py-2.5 text-left font-medium portrait:hidden">Tags</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {previewCards.map((card, i) => {
+                      const correct = correctIndices(card);
+                      const hasExtra = !!card.backExtra?.trim();
+                      const open = expanded === i;
+                      return (
+                        <Fragment key={i}>
+                          <tr
+                            tabIndex={0}
+                            aria-expanded={open}
+                            onClick={() => setExpanded(open ? null : i)}
+                            onKeyDown={e => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                setExpanded(open ? null : i);
+                              }
+                            }}
+                            className={cx('cursor-pointer border-t border-chip outline-none hover:bg-paper focus-visible:bg-paper', open && 'bg-paper')}
+                          >
+                            <td className="px-3 py-3 font-mono text-[12px] text-disabled">{String(i + 1).padStart(2, '0')}</td>
+                            <td className="px-2 py-3">
+                              <Chip tone={KIND_TONE[card.kind]} className="rounded-md px-2 py-[3px] text-[12px]">{KIND_SHORT_LABEL[card.kind]}</Chip>
+                            </td>
+                            <td className="truncate px-2 py-3 font-serif text-[15px] text-ink" title={card.front}>{card.front}</td>
+                            <td className="truncate px-2 py-3 font-serif text-[15px] text-ink-2" title={card.back}>
+                              {card.back || <span className="text-disabled">(none)</span>}
+                            </td>
+                            <td className="px-2 py-3">
+                              {hasExtra
+                                ? <Chip tone="moss" className="text-[11px]">{card.backExtra!.length} ch</Chip>
+                                : <span className="text-[12px] text-gold-text">None</span>}
+                            </td>
+                            <td className="truncate px-2 py-3 font-mono text-[12px] text-muted portrait:hidden">
+                              {card.tags && card.tags.length > 0 ? card.tags.join(', ') : ''}
                             </td>
                           </tr>
-                        )}
-                      </Fragment>
-                    );
-                  })}
-                </tbody>
-              </table>
-              {parsed.length > PREVIEW_LIMIT && (
-                <div className="border-t border-chip py-2 text-center">
-                  <Button variant="ghost" className="text-clay-fill" onClick={() => setShowAll(v => !v)}>
-                    {showAll ? 'Show fewer' : `Show all ${numberFmt(parsed.length)}`}
-                  </Button>
-                </div>
-              )}
-            </div>
-          )}
-        </Card>
+                          {open && (
+                            <tr className="bg-paper">
+                              <td colSpan={6} className="px-6 pt-1 pb-5">
+                                <div className="grid grid-cols-[110px_1fr] gap-x-4 gap-y-3 text-[14px]">
+                                  {card.deckName && (
+                                    <>
+                                      <Eyebrow className="pt-0.5">Deck</Eyebrow>
+                                      <div className="text-ink-2">{card.deckName}</div>
+                                    </>
+                                  )}
+                                  <Eyebrow className="pt-0.5">Front</Eyebrow>
+                                  <div className="font-serif break-words whitespace-pre-wrap text-ink">{card.front}</div>
+                                  <Eyebrow className="pt-0.5">Back</Eyebrow>
+                                  <div className="font-serif break-words whitespace-pre-wrap text-ink">
+                                    {card.back || <span className="text-muted italic">(empty)</span>}
+                                  </div>
+                                  {card.options && card.options.length > 0 && (
+                                    <>
+                                      <Eyebrow className="pt-0.5">Options</Eyebrow>
+                                      <ol className="m-0 pl-5">
+                                        {card.options.map((opt, oi) => (
+                                          <li key={oi} className={correct.includes(oi) ? 'mb-0.5 font-semibold text-moss-text' : 'mb-0.5 text-ink-2'}>
+                                            {opt}
+                                            {correct.includes(oi) && <Chip tone="moss" className="ml-2 text-[11px]">Correct</Chip>}
+                                          </li>
+                                        ))}
+                                      </ol>
+                                    </>
+                                  )}
+                                  {card.canonicalAnswers && card.canonicalAnswers.length > 0 && (
+                                    <>
+                                      <Eyebrow className="pt-0.5">Accepted</Eyebrow>
+                                      <div className="font-mono text-[12px] text-ink-2">{card.canonicalAnswers.join(', ')}</div>
+                                    </>
+                                  )}
+                                  {card.mediaUrl && (
+                                    <>
+                                      <Eyebrow className="pt-0.5">Media</Eyebrow>
+                                      <div className="font-mono text-[12px] break-all text-ink-2">{card.mediaUrl}</div>
+                                    </>
+                                  )}
+                                  <Eyebrow className="pt-0.5">Notes</Eyebrow>
+                                  <div>
+                                    {hasExtra
+                                      ? <RenderBackExtra text={card.backExtra!} compact />
+                                      : <span className="text-[13px] text-gold-text italic">Empty: no Notes panel in study.</span>}
+                                  </div>
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </Fragment>
+                      );
+                    })}
+                  </tbody>
+                </table>
+                {parsed.length > PREVIEW_LIMIT && (
+                  <div className="border-t border-chip py-2 text-center">
+                    <Button variant="ghost" className="text-clay-fill" onClick={() => setShowAll(v => !v)}>
+                      {showAll ? 'Show fewer' : `Show all ${numberFmt(parsed.length)}`}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+          </Card>
+        )}
       </div>
     </div>
   );

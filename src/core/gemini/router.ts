@@ -56,8 +56,8 @@ export interface RunOk {
   source: 'api';
   // Final raw response text. Always set, regardless of mode.
   text: string;
-  // 'cards' mode only: CSV extracted from `text`.
-  csv?: string;
+  // 'cards' mode only: the JSON array extracted from `text`.
+  cards?: string;
   raw?: string;
   // Lets the banner annotate which model answered.
   model?: GeminiModelId;
@@ -75,20 +75,20 @@ export const NO_API_KEY_ERROR = 'Add a Gemini API key in Settings';
 
 // ---------- helpers ----------
 
-// Extracts the CSV body from a response that may or may not be wrapped in
-// fenced code blocks. Used for 'cards' mode so callers get a { csv, raw }
-// shape.
-export function extractCsv(raw: string): string {
+// Extracts the JSON array of cards from a response that may be wrapped in
+// fenced code blocks or surrounded by chatter. Used for 'cards' mode.
+export function extractCardsJson(raw: string): string {
   const fenceRe = /```[a-zA-Z]*\n([\s\S]*?)```/g;
   let bestBlock = '';
   let m: RegExpExecArray | null;
   while ((m = fenceRe.exec(raw)) !== null) {
     if (m[1].length > bestBlock.length) bestBlock = m[1];
   }
-  let body = bestBlock || raw;
-  const headerIdx = body.search(/^deck,kind,front,back/m);
-  if (headerIdx > 0) body = body.slice(headerIdx);
-  return body.trim();
+  const body = (bestBlock || raw).trim();
+  const first = body.indexOf('[');
+  const last = body.lastIndexOf(']');
+  if (first >= 0 && last > first) return body.slice(first, last + 1);
+  return body;
 }
 
 // ---------- entry point ----------
@@ -160,9 +160,9 @@ export async function runGeminiJob(
       await recordSuccess(model);
       callbacks.onStage?.('extracting');
       if (spec.mode === 'cards') {
-        const csv = extractCsv(apiResult.text);
+        const cards = extractCardsJson(apiResult.text);
         callbacks.onStage?.('done');
-        return { ok: true, source: 'api', model, text: apiResult.text, csv, raw: apiResult.text };
+        return { ok: true, source: 'api', model, text: apiResult.text, cards, raw: apiResult.text };
       }
       callbacks.onStage?.('done');
       return { ok: true, source: 'api', model, text: apiResult.text };

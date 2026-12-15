@@ -10,9 +10,10 @@ import {
   type CEFRLevel,
   type CardTypeOption,
   type PromptMode,
-  type PromptOutputFormat,
   type TranslationDirection,
 } from './promptBuilders';
+import { BATCH_SIZE } from './aiRetry';
+import { splitInputItems } from './inputItems';
 
 // The extension kept this in localStorage; Learn Desk keeps it with its other
 // app state so a backup carries it.
@@ -21,24 +22,34 @@ const ENGLISH_LEVEL_KEY: LearnDeskKey = 'learndesk_prompt_english_level';
 interface PromptGeneratorProps {
   initialInput?: string;
   inputPlaceholder?: string;
+  // Empty means Auto: the model picks the number of cards.
   defaultCardCount?: number;
-  defaultFormat?: PromptOutputFormat;
   defaultCardType?: CardTypeOption;
   mode?: PromptMode;
   defaultDirection?: TranslationDirection;
   // Second action that sends the prompt to Gemini (API key in Settings).
   enableAi?: boolean;
   aiBusy?: boolean;
-  onSendToAi?: (prompt: string) => void;
+  onSendToAi?: (job: AiJob) => void;
 }
 
-const labelClass = 'mb-1.5 block text-[13px] font-semibold text-ink-2';
+// Everything the Import screen needs to run a generation, including how to
+// build the prompt again for a slice of the input (long lists run in batches).
+export interface AiJob {
+  prompt: string;
+  // Items found in the input. Empty for a topic or prose.
+  items: string[];
+  // True when the learner left Cards empty, so the AI picks the count.
+  auto: boolean;
+  buildPrompt: (input: string) => string;
+}
+
+const labelClass = 'mb-1.5 block text-[13px] font-semibold whitespace-nowrap text-ink-2';
 
 export default function PromptGenerator({
   initialInput = '',
   inputPlaceholder = "A topic (e.g., 'Spanish basics') or paste content",
-  defaultCardCount = 20,
-  defaultFormat = 'csv',
+  defaultCardCount,
   defaultCardType = 'mixed',
   mode = 'general',
   defaultDirection = 'en->vi',
@@ -47,8 +58,7 @@ export default function PromptGenerator({
   onSendToAi,
 }: PromptGeneratorProps) {
   const [input, setInput] = useState(initialInput);
-  const [cardCount, setCardCount] = useState(defaultCardCount);
-  const [format, setFormat] = useState<PromptOutputFormat>(defaultFormat);
+  const [cardCount, setCardCount] = useState(defaultCardCount ? String(defaultCardCount) : '');
   const [cardType, setCardType] = useState<CardTypeOption>(defaultCardType);
   const [direction, setDirection] = useState<TranslationDirection>(defaultDirection);
   const [level, setLevel] = useState<CEFRLevel>('A2');
@@ -70,11 +80,16 @@ export default function PromptGenerator({
     void setAppState(ENGLISH_LEVEL_KEY, next);
   }
 
-  function build(): string {
+  const parsedCount = Number.parseInt(cardCount, 10);
+  const cardLimit = parsedCount > 0 ? Math.min(parsedCount, 200) : 'auto';
+
+  function build(text: string = input): string {
     return mode === 'translation'
-      ? buildTranslationPrompt(input, cardCount, format, cardType, direction, level)
-      : buildGeneralPrompt(input, cardCount, format, cardType);
+      ? buildTranslationPrompt(text, cardLimit, cardType, direction, level)
+      : buildGeneralPrompt(text, cardLimit, cardType);
   }
+
+  const items = splitInputItems(input);
 
   function handleGenerate() {
     setPrompt(build());
@@ -85,7 +100,7 @@ export default function PromptGenerator({
     const p = build();
     setPrompt(p);
     setCopied(false);
-    onSendToAi?.(p);
+    onSendToAi?.({ prompt: p, items, auto: cardLimit === 'auto', buildPrompt: text => build(text) });
   }
 
   async function handleCopy() {
@@ -103,13 +118,14 @@ export default function PromptGenerator({
   return (
     <Card padding={24} className="flex flex-col gap-4">
       <div>
-        <Eyebrow>Prompt generator</Eyebrow>
+        <Eyebrow>Generate cards</Eyebrow>
         <p className="mt-1 mb-0 text-[14px] text-muted">
-          Build a prompt for any chat AI, paste its answer below, then Parse.
-          {enableAi && ' Or send it to Gemini and the cards land here.'}
+          {enableAi
+            ? 'Describe a topic or paste text. Gemini writes the cards and fixes its own mistakes before they land here.'
+            : 'Build a prompt for any chat AI, then paste its JSON answer.'}
         </p>
       </div>
-      <div className="grid grid-cols-2 gap-6 portrait:grid-cols-1">
+      <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-3">
           <div>
             <label htmlFor="prompt-input" className={labelClass}>Topic or raw text</label>
@@ -120,43 +136,36 @@ export default function PromptGenerator({
               onChange={e => setInput(e.target.value)}
               placeholder={inputPlaceholder}
             />
+            {items.length > 0 && (
+              <p className="mt-1.5 mb-0 text-[13px] text-muted">
+                {items.length} items found.{' '}
+                {cardLimit === 'auto'
+                  ? `The AI makes at least ${items.length} cards${items.length > BATCH_SIZE ? ` (in ${Math.ceil(items.length / BATCH_SIZE)} batches)` : ''}.`
+                  : `You set ${cardLimit} cards, so the item count is not enforced.`}
+              </p>
+            )}
           </div>
-          <div className={cx('grid gap-2.5', translation ? 'grid-cols-5' : 'grid-cols-3')}>
-            <div>
+          <div className="flex flex-wrap gap-2.5">
+            <div className="w-[190px]">
               <label htmlFor="prompt-count" className={labelClass}>Cards</label>
               <input
                 id="prompt-count"
-                type="number"
+                type="text"
                 inputMode="numeric"
                 className={cx(fieldClass, 'h-11 py-0')}
                 value={cardCount}
-                onChange={e => setCardCount(Number.parseInt(e.target.value, 10) || 20)}
-                min={1}
-                max={200}
+                placeholder="Auto (AI decides)"
+                onChange={e => setCardCount(e.target.value.replace(/\D/g, ''))}
+                maxLength={3}
               />
             </div>
-            <div>
-              <div className={labelClass}>Format</div>
-              <Select<PromptOutputFormat>
-                ariaLabel="Output format"
-                width="100%"
-                value={format}
-                onChange={setFormat}
-                options={[
-                  { value: 'csv', label: 'CSV' },
-                  { value: 'simple', label: 'Simple' },
-                  { value: 'json', label: 'JSON' },
-                ]}
-              />
-            </div>
-            <div>
+            <div className="w-[200px]">
               <div className={labelClass}>Type</div>
               <Select<CardTypeOption>
                 ariaLabel="Card type"
                 width="100%"
                 value={cardType}
                 onChange={setCardType}
-                menuWidth={180}
                 options={[
                   { value: 'mixed', label: 'Mixed' },
                   { value: 'text', label: 'Text only' },
@@ -167,7 +176,7 @@ export default function PromptGenerator({
             </div>
             {translation && (
               <>
-                <div>
+                <div className="w-[160px]">
                   <div className={labelClass}>Direction</div>
                   <Select<TranslationDirection>
                     ariaLabel="Translation direction"
@@ -180,7 +189,7 @@ export default function PromptGenerator({
                     ]}
                   />
                 </div>
-                <div>
+                <div className="w-[160px]">
                   <div className={labelClass}>EN level</div>
                   <Select<CEFRLevel>
                     ariaLabel="English level"
@@ -195,27 +204,30 @@ export default function PromptGenerator({
             )}
           </div>
           <div className="flex flex-wrap gap-2.5">
-            <Button variant="filled" onClick={handleGenerate} disabled={aiBusy}>Generate prompt</Button>
             {enableAi && (
-              <Button onClick={handleSendToAi} disabled={aiBusy}>
+              <Button variant="filled" size="lg" onClick={handleSendToAi} disabled={aiBusy}>
                 {aiBusy ? 'Working with Gemini...' : 'Generate with Gemini'}
               </Button>
             )}
+            <Button variant={enableAi ? 'outline' : 'filled'} size={enableAi ? 'lg' : 'md'} onClick={handleGenerate} disabled={aiBusy}>
+              {enableAi ? 'Prompt for another AI' : 'Generate prompt'}
+            </Button>
           </div>
         </div>
-        <div className="flex flex-col">
-          <label htmlFor="prompt-output" className={labelClass}>Generated prompt</label>
-          <textarea
-            id="prompt-output"
-            readOnly
-            className={cx(fieldClass, 'min-h-[220px] flex-1 resize-y font-mono text-[12px]')}
-            value={prompt}
-            placeholder="Press Generate prompt to see the result"
-          />
-          <div className="mt-2.5 flex justify-end">
-            <Button onClick={() => void handleCopy()} disabled={!prompt}>{copied ? 'Copied' : 'Copy'}</Button>
+        {prompt && (
+          <div className="flex flex-col">
+            <label htmlFor="prompt-output" className={labelClass}>Generated prompt</label>
+            <textarea
+              id="prompt-output"
+              readOnly
+              className={cx(fieldClass, 'min-h-[180px] resize-y font-mono text-[12px]')}
+              value={prompt}
+            />
+            <div className="mt-2.5 flex justify-end">
+              <Button onClick={() => void handleCopy()}>{copied ? 'Copied' : 'Copy'}</Button>
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </Card>
   );

@@ -5,7 +5,9 @@ import { playSuccessChime, primeChime } from '@/core/successChime';
 import type { Deck } from '@/core/types';
 import { send } from '@/platform/bus';
 import { go } from '@/platform/nav';
-import { PENDING_IMPORT_KEY, buildPendingImport, csvCardCount, inferDeckNameFromCsv } from '../notebookUtils';
+import { parseJSON } from '@/core/parser';
+import { generateUntilValid } from '@/features/import/aiRetry';
+import { PENDING_IMPORT_KEY, buildPendingImport, inferDeckNameFromCards } from '../notebookUtils';
 
 export type QuizState =
   | { kind: 'idle' }
@@ -13,8 +15,8 @@ export type QuizState =
   | { kind: 'success'; count: number }
   | { kind: 'error'; message: string; noKey: boolean };
 
-// Quiz: Gemini writes CSV flashcards (cards mode). The CSV is handed to the
-// Import screen through the pending-import key, then the app opens #import
+// Quiz: Gemini writes JSON flashcards (cards mode) and fixes its own parse
+// errors (generateUntilValid). The JSON is handed to the Import screen through the pending-import key, then the app opens #import
 // so the learner reviews the cards before they are saved.
 export function useQuizGeneration() {
   const [state, setState] = useState<QuizState>({ kind: 'idle' });
@@ -31,28 +33,30 @@ export function useQuizGeneration() {
     primeChime();
     const job = ++jobRef.current;
     setState({ kind: 'running', liveCount: 0 });
-    const result = await runGeminiJob(
-      { prompt, mode: 'cards' },
-      {
+    const outcome = await generateUntilValid({
+      prompt,
+      run: runGeminiJob,
+      parse: parseJSON,
+      callbacks: {
         onChunk: text => {
-          if (alive.current && jobRef.current === job) setState({ kind: 'running', liveCount: csvCardCount(text) });
+          if (alive.current && jobRef.current === job) setState({ kind: 'running', liveCount: (text.match(/"front"/g) ?? []).length });
         },
       },
-    );
+    });
     if (jobRef.current !== job) return;
-    if (!result.ok) {
-      if (alive.current) setState({ kind: 'error', message: result.error, noKey: result.error === NO_API_KEY_ERROR });
+    if (outcome.kind === 'failed') {
+      if (alive.current) setState({ kind: 'error', message: outcome.error, noKey: outcome.error === NO_API_KEY_ERROR });
       return;
     }
-    const csv = (result.csv ?? '').trim();
-    const count = csvCardCount(csv);
+    const json = outcome.body.trim();
+    const count = outcome.result.cards.length;
     if (count === 0) {
       if (alive.current) setState({ kind: 'error', message: 'Gemini returned no cards. Try again.', noKey: false });
       return;
     }
     const decks = await send<Deck[]>({ type: 'get_decks' });
     const names = (decks.ok ? decks.data ?? [] : []).map(d => d.name);
-    await setAppState(PENDING_IMPORT_KEY, buildPendingImport(csv, inferDeckNameFromCsv(csv), names));
+    await setAppState(PENDING_IMPORT_KEY, buildPendingImport(json, inferDeckNameFromCards(json), names));
     playSuccessChime();
     if (alive.current) setState({ kind: 'success', count });
     go('#import');

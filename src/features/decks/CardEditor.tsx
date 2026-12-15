@@ -1,7 +1,8 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import type { Card, CardKind, NewCard } from '@/core/types';
 import { normalizeText } from '@/core/parser';
-import { Button, CloseIcon, cx } from '@/ui';
+import { Button, CloseIcon, Segmented, cx } from '@/ui';
+import RenderBackExtra from '@/features/study/RenderBackExtra';
 import { fieldClass } from './formStyles';
 
 export type CardDraft = NewCard | Card;
@@ -59,6 +60,7 @@ export default function CardEditor({ card, deckId, initial, onSave, onCancel, he
   const [mediaUrl, setMediaUrl] = useState(card?.mediaUrl || '');
   const [tags, setTags] = useState(card?.tags?.join(', ') || '');
   const [saving, setSaving] = useState(false);
+  const [extraView, setExtraView] = useState<'edit' | 'preview'>('edit');
 
   const isMcq = kind.startsWith('mcq');
   const needsBack = kind === 'text' || kind === 'audio' || kind === 'cloze';
@@ -261,14 +263,38 @@ export default function CardEditor({ card, deckId, initial, onSave, onCancel, he
       )}
 
       <div>
-        <label htmlFor="card-extra" className={labelClass}>Back details (optional)</label>
-        <textarea
-          id="card-extra"
-          className={cx(fieldClass, 'min-h-[120px] resize-y font-mono text-[13px]')}
-          value={backExtra}
-          onChange={e => setBackExtra(e.target.value)}
-          placeholder={'Definition, examples, or notes shown after answering.\n\nMarkdown-lite: blank lines = paragraphs, "* " = bullets, **word** = bold.'}
-        />
+        <div className="mb-1.5 flex items-center justify-between gap-2">
+          <label htmlFor="card-extra" className="text-[13px] font-semibold text-ink-2">Back details (optional)</label>
+          <Segmented
+            label="Back details view"
+            value={extraView}
+            onChange={setExtraView}
+            options={[
+              { value: 'edit', label: 'Edit' },
+              { value: 'preview', label: 'Preview' },
+            ]}
+          />
+        </div>
+        {extraView === 'edit' ? (
+          <textarea
+            id="card-extra"
+            className={cx(fieldClass, 'min-h-[220px] resize-y font-mono text-[13px]')}
+            value={backExtra}
+            onChange={e => setBackExtra(e.target.value)}
+            placeholder={'Definition, examples, or notes shown after answering.\n\nMarkdown-lite: blank lines = paragraphs, "* " = bullets, **word** = bold.'}
+          />
+        ) : (
+          <div
+            aria-label="Back details preview"
+            className="min-h-[220px] rounded-[11px] border border-rule-strong bg-paper px-4 py-3"
+          >
+            {backExtra.trim() ? (
+              <RenderBackExtra text={backExtra} />
+            ) : (
+              <p className="m-0 text-[14px] text-muted">Nothing to preview yet.</p>
+            )}
+          </div>
+        )}
         <p className={hintClass}>Shown only after the learner answers.</p>
       </div>
 

@@ -418,7 +418,7 @@ export type GeminiJobStage =
   | 'error'
   | 'fallback';
 
-// 'cards' extracts a CSV for the import flow. 'explain' streams the full text
+// 'cards' extracts a JSON array of cards for the import flow. 'explain' streams the full text
 // response back token-by-token.
 export type GeminiJobMode = 'cards' | 'explain';
 

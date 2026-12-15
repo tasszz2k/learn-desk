@@ -10,7 +10,7 @@ Learn Desk is the iPad version of the [ScrollLearn](https://github.com/tasszz2k/
 
 - **PDF reader.** Open PDFs from the Files app. Select a word and tap Save to add it to Bookmarks with a translation, word senses and the word family. Highlights, notes and Apple Pencil drawings stay with each file. Scanned pages get OCR, so their text can be selected.
 - **Study.** Spaced-repetition quizzes (SM-2) with text, cloze, multiple-choice and audio cards. A wrong answer must be typed again before you continue. Scribble lets you write answers with Apple Pencil.
-- **Decks.** Create decks and cards, or import cards from CSV, JSON or simple text.
+- **Decks.** Create decks and cards, or import cards from CSV or JSON.
 - **Notebooks.** Markdown notes in folders, with tags, templates, search and Pencil sketches. An AI pane can summarize a note, answer questions and make quiz cards.
 - **Bookmarks.** Every saved word or passage, with a link back to its PDF page. Make a card or add a bookmark to a notebook in one tap.
 - **Sidebar.** A split view next to any screen, with Quizzes, Notebooks, Bookmarks and Chat. Drag text from a PDF into a note to quote it with a page link.

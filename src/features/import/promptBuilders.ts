@@ -3,8 +3,11 @@
 // change it only with a reason. IPA symbols and Vietnamese diacritics in the
 // examples are intentional data.
 
-export type PromptOutputFormat = 'simple' | 'csv' | 'json';
+// 'auto' lets the model size the deck from the source or topic.
+export type CardCount = number | 'auto';
 export type CardTypeOption = 'text' | 'mcq-single' | 'cloze' | 'mixed';
+import { countInputItems } from './inputItems';
+
 export type PromptMode = 'general' | 'translation';
 export type TranslationDirection = 'en->vi' | 'vi->en';
 export type CEFRLevel = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
@@ -19,41 +22,23 @@ export const CEFR_DESCRIPTIONS: Record<CEFRLevel, string> = {
   C2: 'C2 (Proficient): native-like vocabulary, subtle connotations, technical and literary language.',
 };
 
-export function formatInstructionsFor(format: PromptOutputFormat): string {
-  if (format === 'csv') {
-    return `Use CSV with this exact header row:
-deck,kind,front,back,backExtra,options,correct,fuzziness,mediaUrl,tags
+// JSON is the only output format: every option sits in its own array slot, so
+// a model cannot shift columns or drop the options the way it can in CSV.
+export function formatInstructionsFor(): string {
+  return `Use JSON. Output a single JSON array. Each card is an object with these fields:
+{ "deck": "...", "kind": "text|mcq-single|mcq-multi|cloze", "front": "...", "back": "...", "backExtra": "...", "options": ["a","b","c","d"], "correct": 0, "tags": ["tag1"] }
 
-Column rules:
-- deck: deck name (string)
-- kind: text | mcq-single | mcq-multi | cloze (defaults to text if blank)
+Field rules:
+- deck: deck name (string). Use the same value on every card.
+- kind: text | mcq-single | mcq-multi | cloze.
 - front: question text shown to the learner. For cloze, embed the answer in {{double-braces}}, e.g. "I {{have}} already discussed this."
-- back: answer text. For text cards keep it 1-5 words. For multiple accepted answers separate with || (double pipe). For MCQ, may be left blank (derived from options[correct]).
-- backExtra: REQUIRED on every card that teaches a real learnable item (vocabulary, idiom, grammar point, concept). Rich, learner-facing reveal-only content shown AFTER answering - this is the primary teaching surface, so make it dense and useful (headword + part of speech, meaning, at least one natural example with its translation under the bullet, plus word family / collocations / register / contrast as relevant). When several cards target the same item (text + cloze + mcq-single), each one MUST carry a DIFFERENT backExtra that teaches the item from a different angle (text -> definition + family; cloze -> syntax + collocations; mcq-single -> contrast vs the distractors). Do NOT copy the same body across cluster mates, and do NOT leave any row empty. Leave blank ONLY for pure-recall drills with no context worth teaching. Markdown-lite is supported: blank line = paragraph break, "* " starts a bulleted list, indented lines under a bullet attach as continuation lines, **word** is bold. Wrap the whole field in double quotes and escape internal quotes by doubling them so newlines stay inside the cell.
-- options: MCQ only. Exactly 4 pipe-separated options: opt1|opt2|opt3|opt4. Leave blank for non-MCQ.
-- correct: MCQ only. 0-based index of the correct option.
-- fuzziness: leave empty.
-- mediaUrl: leave empty.
-- tags: optional pipe-separated topical tags, e.g. transition|academic.
+- back: answer text. For text cards keep it 1-5 words. For multiple accepted answers separate with || (double pipe). For MCQ it may be omitted (derived from options[correct]). Required for text and cloze.
+- backExtra: REQUIRED on every card that teaches a real learnable item (vocabulary, idiom, grammar point, concept). Rich, learner-facing reveal-only content shown AFTER answering - this is the primary teaching surface, so make it dense and useful (headword + part of speech, meaning, at least one natural example with its translation under the bullet, plus word family / collocations / register / contrast as relevant). When several cards target the same item (text + cloze + mcq-single), each one MUST carry a DIFFERENT backExtra that teaches the item from a different angle (text -> definition + family; cloze -> syntax + collocations; mcq-single -> contrast vs the distractors). Do NOT copy the same body across cluster mates, and do NOT leave any card without it. Omit it ONLY for pure-recall drills with no context worth teaching. Markdown-lite is supported: blank line = paragraph break, "* " starts a bulleted list, indented lines under a bullet attach as continuation lines, **word** is bold. Use \\n for newlines inside the JSON string.
+- options: MCQ only. REQUIRED on every mcq-single and mcq-multi card (a card without it cannot be imported). An array of exactly 4 strings. Never put the options inside front or back. Omit for non-MCQ.
+- correct: MCQ only. 0-based number (mcq-single) or array of 0-based numbers (mcq-multi). It must point at an existing option.
+- tags: optional array of short topical tags, e.g. ["transition","academic"].
 
-Quoting: wrap any field that contains a comma, double-quote, or newline in double quotes; double an internal quote to escape it. Example MCQ row:
-Vocab,mcq-single,"What does 'meanwhile' mean?",,,trong khi đó|do đó|tương tự|chắc chắn,0,,,transition`;
-  }
-  if (format === 'simple') {
-    return `Use simple format, one card per line:
-Question|Answer            (text)
-Question|Answer1||Answer2  (text with multiple accepted answers, joined by || on the back)
-Question|CorrectAnswer|Wrong1|Wrong2|Wrong3   (MCQ - first answer after the question is correct, rest are distractors)
-For cloze, write the question with {{answer}} braces and put the answer after the pipe.
-Note: simple format does NOT support backExtra (rich reveal-only details). Switch to CSV or JSON if you want to attach definitions, examples, or word families.`;
-  }
-  return `Use JSON. Each card is an object:
-{ "deck": "...", "kind": "text|mcq-single|mcq-multi|cloze", "front": "...", "back": "...", "backExtra": "optional rich context shown after answering, supports markdown-lite (paragraphs, * bullets, **bold**)", "options": ["a","b","c","d"], "correct": 0, "tags": ["tag1"] }
-- For text: kind="text", omit options/correct.
-- For MCQ: kind="mcq-single", provide exactly 4 options and a 0-based correct index. back is optional.
-- For cloze: kind="cloze", front contains {{answer}}, back contains the answer word.
-- backExtra is REQUIRED on every card that teaches a real learnable item (vocab, idiom, grammar point, concept) and OPTIONAL only for pure-recall drills. When several cards target the same item, each one MUST carry a DIFFERENT backExtra that teaches the item from a different angle (text -> definition + family; cloze -> syntax + collocations; mcq-single -> contrast vs the distractors). Do NOT copy the same body across cluster mates. Use \\n for newlines inside the JSON string.
-- Output a single JSON array.`;
+The output must be valid JSON: double quotes only, no trailing commas, no comments.`;
 }
 
 const BACK_EXTRA_GUIDANCE = `BACK DETAILS (REQUIRED reveal-only context for every learnable item)
@@ -150,10 +135,66 @@ EXAMPLE SHAPES (mix freely per item; do NOT force every card into a vocab templa
 
 Pick the shape that fits the item; omit any section that doesn't help. English inside backExtra must match the learner's CEFR level when one is set. Vietnamese MUST keep proper diacritics on every word.`;
 
+const CLUSTER_EXAMPLE = JSON.stringify(
+  [
+    {
+      deck: 'Vocab',
+      kind: 'text',
+      front: 'sự bất bình đẳng',
+      back: 'inequality',
+      backExtra:
+        '**inequality** (noun)\nus /ˌɪn.ɪˈkwɑː.lə.t̬i/   uk /ˌɪn.ɪˈkwɒl.ə.ti/\n\nMeaning: an unfair difference between groups of people, especially in society. Vietnamese: sự bất bình đẳng.\n\nWord family:\n* equal (adj): bằng nhau, công bằng\n* equality (noun): sự bình đẳng\n* unequal (adj): không công bằng\n\nExample:\n* Income inequality has risen sharply.\n    -> Sự bất bình đẳng thu nhập đã tăng mạnh.',
+      tags: ['academic', 'sociology'],
+    },
+    {
+      deck: 'Vocab',
+      kind: 'cloze',
+      front: 'The report highlights growing {{inequality}} in education.',
+      back: 'inequality',
+      backExtra:
+        '**inequality** - sentence patterns\n\nCommon collocations:\n* income / wealth / gender / racial inequality\n* growing / rising / widening inequality\n* tackle / address / reduce inequality\n\nRegister: academic, journalistic.\n\nExample:\n* Tackling gender inequality requires policy reform.\n    -> Giải quyết bất bình đẳng giới đòi hỏi cải cách chính sách.',
+      tags: ['academic', 'sociology'],
+    },
+    {
+      deck: 'Vocab',
+      kind: 'mcq-single',
+      front: 'Which word refers to a lack of fairness or balance in society?',
+      options: ['inequality', 'paradigm', 'pedagogical', 'opinion'],
+      correct: 0,
+      backExtra:
+        "**inequality** vs the distractors\n\n* inequality: unfair social/economic difference. -> sự bất bình đẳng.\n* paradigm: a model or framework, NOT about fairness. -> mô hình, hình mẫu.\n* pedagogical: relating to teaching. -> thuộc về sư phạm.\n* opinion: a personal view, NOT about distribution. -> ý kiến, quan điểm.\n\nCommon confusion: 'inequality' is about SOCIAL/ECONOMIC distribution, not personal disagreement.",
+      tags: ['academic', 'sociology'],
+    },
+  ],
+  null,
+  2,
+);
+
+function countPhrase(count: CardCount, source: 'raw' | 'topic'): string {
+  if (count !== 'auto') return `${count} flashcards`;
+  return source === 'raw'
+    ? 'flashcards. Choose the number of cards yourself: one or more per learnable item in the content, no padding and no gaps'
+    : 'flashcards (choose the number yourself: enough to cover the key items of the topic, usually 10 to 30, no filler)';
+}
+
+function volumeRule(count: CardCount): string {
+  return count === 'auto'
+    ? 'Choose the number of cards yourself. Cover every learnable item in the cleaned source, with 2-3 reinforcement cards for high-value items. If the source has few learnable items, return few cards rather than padding with junk.'
+    : `Target up to ${count} cards total. If the cleaned source has fewer learnable items, return fewer cards rather than padding with junk. Better 30 sharp cards than 60 with filler.`;
+}
+
+// A vocabulary list must be covered in full. Only in auto mode: a fixed count
+// from the learner always wins.
+function coverageRule(userContent: string, cardCount: CardCount): string {
+  if (cardCount !== 'auto') return '';
+  const items = countInputItems(userContent);
+  if (items === 0) return '';
+  return `COVERAGE (hard rule): the input is a list of ${items} items. Make cards for EVERY item and never skip one. The output must have at least ${items} cards in total: one card per item at minimum, and for mixed card types 2-3 cards per item in different shapes (text, cloze, mcq-single). Before you answer, count the items you covered against the ${items} in the input.`;
+}
+
 export function buildGeneralPrompt(
   userContent: string,
-  cardCount: number,
-  outputFormat: PromptOutputFormat,
+  cardCount: CardCount,
   cardType: CardTypeOption,
 ): string {
   const cardTypeInstructions =
@@ -164,7 +205,7 @@ export function buildGeneralPrompt(
         : cardType === 'cloze'
           ? 'Generate fill-in-the-blank cloze cards: each front is a sentence with the target word wrapped in {{double-braces}}, and the back contains just that word.'
           : 'Mix card types in roughly these proportions: ~40% mcq-single, ~30% text, ~30% cloze. Vary which kind tests which item; do not generate three identical-shape cards in a row.';
-  const formatInstructions = formatInstructionsFor(outputFormat);
+  const formatInstructions = formatInstructionsFor();
   const backExtraNote = `NON-NEGOTIABLE RULE: every card that teaches a real learnable item (vocab, idiom, grammar point, concept) MUST have a non-empty backExtra column. This applies equally to text, cloze, mcq-single, and mcq-multi rows. There is NO mcq exception and NO cloze exception. Skip backExtra ONLY for pure-recall drills with no surrounding context worth teaching (e.g. "What is 7x8?").
 
 When you generate multiple cards for the same item (text + cloze + mcq-single all targeting the same word/structure), every card MUST have its OWN backExtra body, and those bodies MUST teach the item from DIFFERENT angles. Do NOT copy the same paragraph across rows, and do NOT leave any row empty. Suggested angles per kind: text -> definition + word family + meaning; cloze -> syntax + collocations + sentence patterns; mcq-single -> contrast against the distractors and common confusions. Vary the example sentences across the cluster too.
@@ -178,16 +219,16 @@ Markdown-lite: blank line = paragraph break, "* " = bulleted list, indented line
 VERIFICATION CHECKLIST (run before emitting the final output)
 Scan every row. If any learnable-item card (including mcq-single, mcq-multi, and cloze rows) has an empty backExtra, fix it now. If two rows in the same cluster share the same backExtra body, rewrite one. For vocab items, confirm the IPA pronunciation line is present right under the headword. Confirm every backExtra reads as a coherent finished passage - no sentence cut off mid-clause, no paragraph collides with the next ("...independent and  (adverb)" is a FAILURE). Only then emit the data.`;
   const trimmed = userContent.trim();
-  const isRawData = trimmed.length > 200 || trimmed.includes('\n');
+  const coverage = coverageRule(trimmed, cardCount);
+  const isRawData = trimmed.length > 200 || trimmed.includes('\n') || coverage !== '';
   return isRawData
-    ? `Convert the following content into ${cardCount} flashcards.\n\n---\n${trimmed}\n---\n\n${cardTypeInstructions}\n\n${backExtraNote}\n\n${formatInstructions}\n\nOutput ONLY the data in the specified format.`
-    : `Create ${cardCount} flashcards on: ${trimmed || '[topic]'}\n\n${cardTypeInstructions}\n\n${backExtraNote}\n\n${formatInstructions}\n\nOutput ONLY the data in the specified format.`;
+    ? `Convert the following content into ${countPhrase(cardCount, 'raw')}.\n\n---\n${trimmed}\n---\n\n${cardTypeInstructions}${coverage ? `\n\n${coverage}` : ''}\n\n${backExtraNote}\n\n${formatInstructions}\n\nOutput ONLY the JSON array.`
+    : `Create ${countPhrase(cardCount, 'topic')} on: ${trimmed || '[topic]'}\n\n${cardTypeInstructions}\n\n${backExtraNote}\n\n${formatInstructions}\n\nOutput ONLY the JSON array.`;
 }
 
 export function buildTranslationPrompt(
   userContent: string,
-  cardCount: number,
-  outputFormat: PromptOutputFormat,
+  cardCount: CardCount,
   cardType: CardTypeOption,
   direction: TranslationDirection,
   englishLevel: CEFRLevel,
@@ -201,7 +242,7 @@ export function buildTranslationPrompt(
         : cardType === 'cloze'
           ? `Generate ONLY cloze (fill-in-the-blank) cards. Front = a short English sentence (preferably drawn from the source notes) with the target English word in {{double-braces}}. Back = just that word.`
           : `Mix card kinds in roughly these proportions: ~40% mcq-single, ~30% text translation, ~30% cloze. Vary the kind across the same cluster so the learner meets each concept in multiple shapes.`;
-  const formatInstructions = formatInstructionsFor(outputFormat);
+  const formatInstructions = formatInstructionsFor();
   return `You are creating English-learning flashcards from notes a learner highlighted while reading ${sourceLang} content on the web. The goal is to improve their English.
 
 NON-NEGOTIABLE RULE (read this twice, apply to every row you emit)
@@ -232,7 +273,7 @@ CONNECT THE DOTS (treat the whole list as ONE coherent reading session, not isol
 3. Reuse the source's own context. When a word appears in a sentence in the notes, base the example on that sentence rather than inventing a generic one. When a paragraph defines a concept, build cards that draw on the paragraph's own framing.
 4. Include a few contrast / disambiguation cards across cluster mates rather than four isolated translations of near-synonyms. Pull MCQ distractors from OTHER items in the same cluster.
 5. For long passages, produce ONE full-sentence translation card AND 2-4 vocabulary cards from that passage, plus optionally a comprehension MCQ. Shared cluster -> shared tag.
-6. For the SAME high-value item, generate 2-3 reinforcement cards in different shapes (a translation card + a cloze using the source sentence + an MCQ contrasting it with cluster mates). The CSV deduper will keep only exact duplicates, so vary the question wording.
+6. For the SAME high-value item, generate 2-3 reinforcement cards in different shapes (a translation card + a cloze using the source sentence + an MCQ contrasting it with cluster mates). The deduper will keep only exact duplicates, so vary the question wording.
 7. Order the output by topic cluster, not by source line order. Cards in the same cluster should be adjacent.
 
 ANSWER LANGUAGE (IMPORTANT)
@@ -263,46 +304,14 @@ DECK & TAGS
 - Tags: short topical tags drawn from the clusters (e.g. transition, academic, biology). Items in the same cluster share a tag.
 
 VOLUME
-- Target up to ${cardCount} cards total. If the cleaned source has fewer learnable items, return fewer cards rather than padding with junk. Better 30 sharp cards than 60 with filler.
+- ${volumeRule(cardCount)}${coverageRule(userContent, cardCount) ? `\n- ${coverageRule(userContent, cardCount)}` : ''}
 
 CLUSTER WORKED EXAMPLE (study this before writing your output)
-The following three rows show how the SAME item ("inequality") is taught across three card kinds. Notice that EVERY row has a non-empty backExtra column AND each one teaches a different angle of the same word. This is the standard you must hit for every learnable item in your output:
+The following three cards show how the SAME item ("inequality") is taught across three card kinds. Notice that EVERY card has a non-empty backExtra AND each one teaches a different angle of the same word. This is the standard you must hit for every learnable item in your output:
 
-Vocab,text,sự bất bình đẳng,inequality,"**inequality** (noun)
-us /ˌɪn.ɪˈkwɑː.lə.t̬i/   uk /ˌɪn.ɪˈkwɒl.ə.ti/
+${CLUSTER_EXAMPLE}
 
-Meaning: an unfair difference between groups of people, especially in society. Vietnamese: sự bất bình đẳng.
-
-Word family:
-* equal (adj): bằng nhau, công bằng
-* equality (noun): sự bình đẳng
-* unequal (adj): không công bằng
-
-Example:
-* Income inequality has risen sharply.
-    -> Sự bất bình đẳng thu nhập đã tăng mạnh.",,,,,academic|sociology
-Vocab,cloze,The report highlights growing {{inequality}} in education.,inequality,"**inequality** - sentence patterns
-
-Common collocations:
-* income / wealth / gender / racial inequality
-* growing / rising / widening inequality
-* tackle / address / reduce inequality
-
-Register: academic, journalistic.
-
-Example:
-* Tackling gender inequality requires policy reform.
-    -> Giải quyết bất bình đẳng giới đòi hỏi cải cách chính sách.",,,,,academic|sociology
-Vocab,mcq-single,Which word refers to a lack of fairness or balance in society?,inequality,"**inequality** vs the distractors
-
-* inequality: unfair social/economic difference. -> sự bất bình đẳng.
-* paradigm: a model or framework, NOT about fairness. -> mô hình, hình mẫu.
-* pedagogical: relating to teaching. -> thuộc về sư phạm.
-* opinion: a personal view, NOT about distribution. -> ý kiến, quan điểm.
-
-Common confusion: 'inequality' is about SOCIAL/ECONOMIC distribution, not personal disagreement.",inequality|paradigm|pedagogical|opinion,0,,,academic|sociology
-
-Notice: three rows, three different backExtra bodies (definition / syntax / contrast). The mcq-single row has the SAME structural shape - it carries its own backExtra exactly like the text row does. Replicate this pattern for every item in your output.
+Notice: three cards, three different backExtra bodies (definition / syntax / contrast). The mcq-single row has the SAME structural shape - it carries its own backExtra exactly like the text row does. Replicate this pattern for every item in your output.
 
 VERIFICATION CHECKLIST (run before emitting the final output)
 After writing all cards, scan EACH row and confirm:
@@ -311,11 +320,23 @@ After writing all cards, scan EACH row and confirm:
 3. Headword + part of speech in **bold** appears at the top of each backExtra. Vietnamese keeps proper diacritics. Example sentences have a translation continuation line under the bullet.
 4. For VOCABULARY items, the IPA pronunciation line ("us /IPA/   uk /IPA/" with real IPA characters) appears directly under the headword line. Grammar / idiom / concept cards skip this. If a vocab card is missing IPA, add it now.
 5. COMPLETENESS: every backExtra reads as a coherent, finished passage. No sentence ends mid-clause. No paragraph collides with the next ("...giáo dụgm**" or "...independent and  (adverb)" are FAILURES - they show truncation). Every "Meaning:" line ends in a period. Every example sentence ends in a period. Every label like "Word family:" or "Examples:" is followed by its actual content, not the start of the next section. If you spot any truncation or merge, rewrite the affected backExtra in full before emitting.
-6. CSV-specific: every multi-line backExtra is wrapped in double quotes; internal "" are doubled. Empty cells appear as ,, with no space.
+6. JSON-specific: the whole output parses as one JSON array. Every mcq card has an "options" array of 4 strings and a "correct" index inside it. Newlines inside strings are written as \\n.
 7. Once all checks pass, emit the data. Do not emit checklist results, commentary, or markdown fences - just the raw data.
 
 OUTPUT FORMAT
 ${formatInstructions}
 
-Output ONLY the data in the specified format. No commentary, no explanations, no markdown code fences.`;
+Output ONLY the JSON array. No commentary, no explanations, no markdown code fences.`;
+}
+
+// Follow-up turn after the parser rejected an answer. The previous answer is
+// sent as chat history, so this only lists what to fix.
+export function buildRepairPrompt(errors: Array<{ line: number; message: string }>): string {
+  const shown = errors.slice(0, 15).map(e => (e.line > 0 ? `- Card ${e.line}: ${e.message}` : `- ${e.message}`));
+  const more = errors.length > shown.length ? `\n- and ${errors.length - shown.length} more` : '';
+  return `Your previous answer could not be imported. The importer found ${errors.length} ${errors.length === 1 ? 'problem' : 'problems'}:
+${shown.join('\n')}${more}
+
+Fix every problem. Keep the cards that were already correct. Return the COMPLETE corrected JSON array (all cards, not only the fixed ones), in the same format as before.
+Output ONLY the JSON array. No commentary, no markdown code fences.`;
 }

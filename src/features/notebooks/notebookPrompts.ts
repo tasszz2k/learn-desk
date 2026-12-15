@@ -73,8 +73,8 @@ Produce a learner-friendly summary of this notebook. Lead with a one-line synops
 ${FORMAT_INSTRUCTION_EXPLAIN}`;
 }
 
-// Quiz-generation prompt. The CSV header MUST match what the Import
-// screen's parser expects (`deck,kind,front,...`), because the result is
+// Quiz-generation prompt. The JSON fields MUST match what the Import
+// screen's parser reads (`deck`, `kind`, `front`, ...), because the result is
 // handed to Import through the pending-import key unchanged.
 export function buildNotebookQuizPrompt(notebook: Notebook, body: string): string {
   return `You are a flashcard author. Convert the learner's notebook below into a deck of spaced-repetition flashcards they can drill against.
@@ -93,15 +93,15 @@ Produce 8 to 16 high-quality flashcards that test the most important learnable i
 Skip trivia and avoid duplicating the same fact across multiple cards. Prefer cards that probe understanding, not surface recall.
 
 OUTPUT FORMAT
-Reply with a single CSV block (no prose around it, no code fences). Use exactly this header:
-deck,kind,front,back,backExtra,options,correct,canonicalAnswers,tags
+Reply with a single JSON array (no prose around it, no code fences). Each card is an object:
+{ "deck": "...", "kind": "text|cloze|mcq-single", "front": "...", "back": "...", "backExtra": "...", "options": ["a","b","c","d"], "correct": 0, "canonicalAnswers": ["..."], "tags": ["..."] }
 
 Rules:
-- The "deck" column is the same value on every row: a short, descriptive deck name derived from the notebook title.
+- "deck" is the same value on every card: a short, descriptive deck name derived from the notebook title.
 - "kind" is one of: text, cloze, mcq-single.
-- For cloze cards, write the cloze marker inline in the front text using the syntax {{answer}}.
-- For mcq-single, list options separated by " | " and put the 0-based index of the correct option in "correct".
-- For text cards, list one or two acceptable answers in "canonicalAnswers" separated by " | ".
-- Quote any field that contains a comma or newline. Use straight ASCII quotes only.
-- Do not output any extra commentary or text outside the CSV.`;
+- For cloze cards, write the cloze marker inline in the front text using the syntax {{answer}}, and put the answer in "back".
+- For mcq-single, "options" is an array of exactly 4 strings (required) and "correct" is the 0-based index of the right one.
+- For text cards, "back" is the main answer and "canonicalAnswers" lists one or two acceptable answers.
+- The output must be valid JSON: double quotes only, no trailing commas.
+- Do not output any extra commentary or text outside the JSON array.`;
 }

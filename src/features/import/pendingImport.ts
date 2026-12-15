@@ -6,11 +6,9 @@ import { getAppState, removeKeys, type LearnDeskKey } from '@/core/storage';
 // same key (src/features/notebooks/notebookUtils.ts PENDING_IMPORT_KEY).
 export const PENDING_IMPORT_KEY: LearnDeskKey = 'learndesk_pending_import';
 
-export type ImportFormat = 'simple' | 'csv' | 'json';
-
 export interface PendingImport {
   content: string;
-  format: ImportFormat;
+  format: 'json';
   deckName: string;
   createdAt?: number;
 }
@@ -20,7 +18,7 @@ export function isPendingImport(value: unknown): value is PendingImport {
   const v = value as Record<string, unknown>;
   return (
     typeof v.content === 'string' &&
-    (v.format === 'simple' || v.format === 'csv' || v.format === 'json') &&
+    v.format === 'json' &&
     typeof v.deckName === 'string'
   );
 }

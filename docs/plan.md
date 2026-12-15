@@ -286,7 +286,7 @@ When a new service worker is waiting, show "A new version is available. Reload."
 `.github/workflows/deploy.yml`, on push to `main`:
 
 1. `actions/checkout`
-2. `pnpm/action-setup` and `actions/setup-node` (Node 22)
+2. `pnpm/action-setup` and `actions/setup-node` (Node 26)
 3. `pnpm install --frozen-lockfile`
 4. `pnpm run lint && pnpm run test && pnpm run build`
 5. `actions/upload-pages-artifact` with `dist/`

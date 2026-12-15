@@ -12,6 +12,9 @@ export interface ModalProps {
   width?: number;
   // False for flows that must end with an explicit choice.
   dismissible?: boolean;
+  // False for forms: a stray tap on the scrim must not throw away typed text.
+  // Escape and the form's own Cancel button still close the modal.
+  closeOnBackdrop?: boolean;
   className?: string;
 }
 
@@ -24,6 +27,7 @@ export function Modal({
   footer,
   width = 460,
   dismissible = true,
+  closeOnBackdrop = true,
   className,
 }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
@@ -54,7 +58,7 @@ export function Modal({
       className="fixed inset-0 z-[60] flex items-center justify-center p-4"
       style={{ background: 'var(--scrim)' }}
       onPointerDown={e => {
-        if (dismissible && e.target === e.currentTarget) onClose();
+        if (dismissible && closeOnBackdrop && e.target === e.currentTarget) onClose();
       }}
     >
       <div

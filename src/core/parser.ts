@@ -150,6 +150,45 @@ export function parseSimpleFormat(
 }
 
 /**
+ * Chat AIs often wrap the answer in a markdown fence, even when the prompt
+ * says not to. A fence line would otherwise be read as the CSV header or as
+ * invalid JSON.
+ */
+export function stripCodeFences(content: string): string {
+  const trimmed = content.trim();
+  const fenced = trimmed.match(/^```[\w-]*[ \t]*\r?\n([\s\S]*?)\r?\n?```$/);
+  return fenced ? fenced[1] : trimmed;
+}
+
+/**
+ * True when a cell holds a list of at least two choices, either a JSON array
+ * or pipe-separated text.
+ */
+function looksLikeOptions(cell: string | undefined, minParts = 2): boolean {
+  if (!cell) return false;
+  const trimmed = cell.trim();
+  if (trimmed.startsWith('[')) return parseOptionsField(trimmed).length >= minParts;
+  return !trimmed.includes('\n') && parseOptionsField(trimmed).length >= minParts;
+}
+
+/**
+ * Last resort for an MCQ row whose options column is empty: AI output often
+ * drops or shifts columns, so look for the one cell that is a choice list.
+ * Needs 3 or more choices so a pipe-separated tags cell is not mistaken for it.
+ */
+function recoverMcqOptions(
+  values: string[],
+  skip: Array<number | undefined>,
+): { options: string[]; index: number } | null {
+  for (let i = 0; i < values.length; i++) {
+    if (skip.includes(i)) continue;
+    const cell = values[i];
+    if (looksLikeOptions(cell, 3)) return { options: parseOptionsField(cell), index: i };
+  }
+  return null;
+}
+
+/**
  * Split CSV content into rows, respecting quoted fields that may contain
  * literal newlines. RFC 4180 allows newlines inside double-quoted fields
  * so long as embedded quotes are doubled. Without this, multi-line cells
@@ -204,7 +243,7 @@ const FRONT_HEADER_NAMES = ['front', 'question', 'q', 'prompt', 'term'];
  * data instead of skipping it.
  */
 export function parseCSV(content: string): ParseResult {
-  const lines = splitCSVRows(content);
+  const lines = splitCSVRows(stripCodeFences(content));
   const cards: ParsedCard[] = [];
   const errors: ParseError[] = [];
 
@@ -288,7 +327,19 @@ export function parseCSV(content: string): ParseResult {
       // value lands on the tags index. Rows that stop at backExtra
       // (length <= 5) are left alone - there's no tags to preserve.
       let values = rawValues;
-      if (looksLikeDataRow && rawValues.length > 5 && rawValues.length < headers.length) {
+      // An MCQ row that has its options in the canonical slot and stops at
+      // or before `correct` has no tags cell. Padding it would push the
+      // options (or the correct index) into the tags column.
+      const mcqRowHasNoTags =
+        ['mcq-single', 'mcq-multi'].includes((rawValues[1] || '').trim().toLowerCase())
+        && looksLikeOptions(rawValues[5])
+        && rawValues.length <= 7;
+      if (
+        looksLikeDataRow
+        && rawValues.length > 5
+        && rawValues.length < headers.length
+        && !mcqRowHasNoTags
+      ) {
         const padCount = headers.length - rawValues.length;
         const last = rawValues[rawValues.length - 1];
         const head = rawValues.slice(0, -1);
@@ -300,15 +351,16 @@ export function parseCSV(content: string): ParseResult {
       };
       
       const front = getValueByIdx(frontIdx);
-      const back = getValueByIdx(backIdx);
+      const rawBack = getValueByIdx(backIdx);
       const kindStr = getValueByIdx(kindIdx) || 'text';
       const kind = validateCardKind(kindStr) ? kindStr : 'text';
       
       const optionsStr = getValueByIdx(optionsIdx);
-      const options = optionsStr ? parseOptionsField(optionsStr) : undefined;
+      let options = optionsStr ? parseOptionsField(optionsStr) : undefined;
       
       const correctStr = getValueByIdx(correctIdx);
-      const correct = parseCorrectField(correctStr, kind);
+      let correct = parseCorrectField(correctStr, kind);
+      let back = rawBack;
       
       // Validate required fields based on card type
       if (!front) {
@@ -322,6 +374,17 @@ export function parseCSV(content: string): ParseResult {
       
       // For MCQ cards, back is optional - derive from options if not provided
       const isMcq = kind === 'mcq-single' || kind === 'mcq-multi';
+      if (isMcq && (!options || options.length === 0)) {
+        const found = recoverMcqOptions(values, [frontIdx, backExtraIdx, tagsIdx, deckIdx, kindIdx]);
+        if (found) {
+          options = found.options;
+          // The options landed in the back column: it is not an answer text.
+          if (found.index === backIdx) back = '';
+          if (correct === undefined) {
+            correct = parseCorrectField((values[found.index + 1] || '').trim(), kind);
+          }
+        }
+      }
       let finalBack = back;
       
       if (isMcq) {
@@ -329,7 +392,18 @@ export function parseCSV(content: string): ParseResult {
         if (!options || options.length === 0) {
           errors.push({
             line: i + 1,
-            message: 'MCQ cards require options',
+            message: `MCQ cards require options (row has ${rawValues.length} columns; options go in column ${(optionsIdx ?? 5) + 1}, separated by |)`,
+            raw: line,
+          });
+          continue;
+        }
+        const outOfRange = [correct].flat().find(
+          idx => typeof idx === 'number' && (idx < 0 || idx >= options!.length),
+        );
+        if (outOfRange !== undefined) {
+          errors.push({
+            line: i + 1,
+            message: `Correct index ${outOfRange} is outside the ${options.length} options`,
             raw: line,
           });
           continue;
@@ -342,7 +416,7 @@ export function parseCSV(content: string): ParseResult {
         } else if (!finalBack) {
           finalBack = options[0]; // Fallback to first option
         }
-      } else if (!back) {
+      } else if (!finalBack) {
         // Text/cloze/audio cards require back
         errors.push({
           line: i + 1,
@@ -463,6 +537,14 @@ function parseOptionsField(value: string): string[] {
   return trimmed.split('|').map(s => s.trim()).filter(s => s);
 }
 
+/** Turns "2" or "C" into a 0-based option index. Models write both. */
+function parseIndexToken(token: string): number | undefined {
+  const t = token.trim();
+  if (/^\d+$/.test(t)) return parseInt(t, 10);
+  if (/^[A-Za-z]$/.test(t)) return t.toUpperCase().charCodeAt(0) - 65;
+  return undefined;
+}
+
 /**
  * Parse correct field (index or array of indices)
  */
@@ -483,12 +565,14 @@ function parseCorrectField(value: string, kind: CardKind): number | number[] | u
         // Fall through
       }
     }
-    return trimmed.split('|').map(s => parseInt(s.trim(), 10)).filter(n => !isNaN(n));
+    return trimmed
+      .split(/[|,]/)
+      .map(parseIndexToken)
+      .filter((n): n is number => n !== undefined);
   }
   
   // Single correct answer
-  const num = parseInt(trimmed, 10);
-  return isNaN(num) ? undefined : num;
+  return parseIndexToken(trimmed);
 }
 
 /**
@@ -505,12 +589,15 @@ export function parseJSON(content: string): ParseResult {
   const errors: ParseError[] = [];
   
   try {
-    const parsed = JSON.parse(content);
+    const root = JSON.parse(stripCodeFences(content));
+    // Models sometimes wrap the array: { "cards": [...] }.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- card objects are validated field by field below
+    const parsed: any[] | null = Array.isArray(root) ? root : Array.isArray(root?.cards) ? root.cards : null;
     
-    if (!Array.isArray(parsed)) {
+    if (!parsed) {
       return {
         cards: [],
-        errors: [{ line: 1, message: 'JSON must be an array of cards', raw: '' }],
+        errors: [{ line: 0, message: 'JSON must be an array of cards', raw: '' }],
       };
     }
     
@@ -539,8 +626,42 @@ export function parseJSON(content: string): ParseResult {
       
       const validKind = validateCardKind(kind) ? kind : 'text';
       const isMcq = validKind === 'mcq-single' || validKind === 'mcq-multi';
-      const parsedOptions = Array.isArray(options) ? options.map(String) : undefined;
-      const parsedCorrect = typeof correct === 'number' || Array.isArray(correct) ? correct : undefined;
+      // Models sometimes give options as "a|b|c|d" and correct as "1" or "B".
+      const parsedOptions = Array.isArray(options)
+        ? options.map(String)
+        : typeof options === 'string' && options.trim()
+          ? parseOptionsField(options)
+          : undefined;
+      let parsedCorrect: number | number[] | undefined;
+      if (typeof correct === 'number') parsedCorrect = correct;
+      else if (typeof correct === 'string') parsedCorrect = parseCorrectField(correct, validKind);
+      else if (Array.isArray(correct)) {
+        parsedCorrect = correct
+          .map(c => (typeof c === 'number' ? c : parseIndexToken(String(c))))
+          .filter((n): n is number => n !== undefined);
+      }
+
+      if (isMcq) {
+        if (!parsedOptions || parsedOptions.length === 0) {
+          errors.push({
+            line: index + 1,
+            message: 'MCQ cards require options',
+            raw: JSON.stringify(item).slice(0, 100),
+          });
+          return;
+        }
+        const bad = [parsedCorrect].flat().find(
+          idx => typeof idx === 'number' && (idx < 0 || idx >= parsedOptions.length),
+        );
+        if (bad !== undefined) {
+          errors.push({
+            line: index + 1,
+            message: `Correct index ${bad} is outside the ${parsedOptions.length} options`,
+            raw: JSON.stringify(item).slice(0, 100),
+          });
+          return;
+        }
+      }
       
       // Derive back from options for MCQ if not provided
       let finalBack = back ? String(back) : '';
@@ -596,7 +717,7 @@ export function parseJSON(content: string): ParseResult {
     return {
       cards: [],
       errors: [{
-        line: 1,
+        line: 0,
         message: e instanceof Error ? e.message : 'Invalid JSON',
         raw: content.slice(0, 100),
       }],
@@ -608,7 +729,7 @@ export function parseJSON(content: string): ParseResult {
  * Auto-detect format and parse
  */
 export function autoDetectAndParse(content: string, separator: string = '|'): ParseResult {
-  const trimmed = content.trim();
+  const trimmed = stripCodeFences(content);
   
   // Try JSON first
   if (trimmed.startsWith('[') || trimmed.startsWith('{')) {

@@ -126,7 +126,7 @@ export function notebookBreadcrumb(nb: Pick<Notebook, 'folderPath' | 'title'>): 
 
 // ---------------------------------------------------------------- import handoff
 
-// The extension handed Gemini CSV to the Import tab through React state in
+// The extension handed Gemini cards to the Import tab through React state in
 // App.tsx. Learn Desk screens are separate route components, so the handoff
 // goes through this kv key: the notebook AI pane writes it, then navigates
 // to #import, and the Import screen reads and clears it.
@@ -134,38 +134,46 @@ export const PENDING_IMPORT_KEY: LearnDeskKey = 'learndesk_pending_import';
 
 export interface PendingImport {
   content: string;
-  format: 'csv';
+  format: 'json';
   deckName: string;
   createdAt: number;
 }
 
 export function buildPendingImport(
-  csv: string,
+  json: string,
   suggestedDeckName: string,
   existingDeckNames: Iterable<string>,
   now: number = Date.now(),
 ): PendingImport {
   return {
-    content: csv,
-    format: 'csv',
+    content: json,
+    format: 'json',
     deckName: uniqueDeckName(suggestedDeckName, new Set(existingDeckNames)),
     createdAt: now,
   };
 }
 
-// Deck name the CSV suggests in its first data row ("deck" column).
-export function inferDeckNameFromCsv(csv: string, fallback = 'Gemini import'): string {
-  const lines = csv.split(/\r?\n/);
-  if (lines.length < 2 || !lines[0].toLowerCase().startsWith('deck')) return fallback;
-  for (let i = 1; i < lines.length; i++) {
-    const line = lines[i].trim();
-    if (!line) continue;
-    const cell = line.startsWith('"') ? line.slice(1, line.indexOf('"', 1)) : line.split(',')[0];
-    if (cell.trim()) return cell.trim();
+function cardObjects(json: string): Array<Record<string, unknown>> {
+  try {
+    const root: unknown = JSON.parse(json);
+    const list = Array.isArray(root) ? root : (root as { cards?: unknown } | null)?.cards;
+    return Array.isArray(list)
+      ? list.filter((c): c is Record<string, unknown> => typeof c === 'object' && c !== null)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+// Deck name the JSON suggests in its first card ("deck" field).
+export function inferDeckNameFromCards(json: string, fallback = 'Gemini import'): string {
+  for (const card of cardObjects(json)) {
+    const name = card.deck ?? card.deckName;
+    if (typeof name === 'string' && name.trim()) return name.trim();
   }
   return fallback;
 }
 
-export function csvCardCount(csv: string): number {
-  return Math.max(0, csv.split(/\r?\n/).filter(l => l.trim()).length - 1);
+export function cardCount(json: string): number {
+  return cardObjects(json).length;
 }

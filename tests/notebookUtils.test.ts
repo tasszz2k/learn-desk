@@ -6,9 +6,9 @@ import {
   buildPendingImport,
   collectFolderPaths,
   countDescendants,
-  csvCardCount,
+  cardCount,
   formatEdited,
-  inferDeckNameFromCsv,
+  inferDeckNameFromCards,
   normalizeFolderPath,
   normalizeViewMode,
   notebookBreadcrumb,
@@ -69,20 +69,25 @@ describe('folder tree', () => {
 });
 
 describe('pending import handoff', () => {
-  const csv = 'deck,kind,front,back\n"Cell energy, quiz",text,Q1,A1\nCell energy,text,Q2,A2\n';
+  const json = JSON.stringify([
+    { deck: 'Cell energy, quiz', kind: 'text', front: 'Q1', back: 'A1' },
+    { deck: 'Cell energy, quiz', kind: 'text', front: 'Q2', back: 'A2' },
+  ]);
 
-  it('reads the deck name and card count from the CSV', () => {
-    expect(inferDeckNameFromCsv(csv)).toBe('Cell energy, quiz');
-    expect(inferDeckNameFromCsv('front,back\na,b')).toBe('Gemini import');
-    expect(csvCardCount(csv)).toBe(2);
+  it('reads the deck name and card count from the JSON', () => {
+    expect(inferDeckNameFromCards(json)).toBe('Cell energy, quiz');
+    expect(inferDeckNameFromCards('[{"front":"a"}]')).toBe('Gemini import');
+    expect(inferDeckNameFromCards('not json')).toBe('Gemini import');
+    expect(cardCount(json)).toBe(2);
+    expect(cardCount('not json')).toBe(0);
   });
 
   it('makes the deck name unique against existing decks', () => {
-    const first = buildPendingImport(csv, 'Bio', [], 5);
-    expect(first.format).toBe('csv');
+    const first = buildPendingImport(json, 'Bio', [], 5);
+    expect(first.format).toBe('json');
     expect(first.createdAt).toBe(5);
     expect(first.deckName.startsWith('Bio - ')).toBe(true);
-    const second = buildPendingImport(csv, 'Bio', [first.deckName]);
+    const second = buildPendingImport(json, 'Bio', [first.deckName]);
     expect(second.deckName).toBe(`${first.deckName} (2)`);
   });
 });

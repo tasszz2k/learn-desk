@@ -359,3 +359,100 @@ describe('parseJSON', () => {
     expect(result.errors).toHaveLength(2);
   });
 });
+
+describe('MCQ import recovery', () => {
+  it('keeps options on a header-less MCQ row that stops at the options cell', () => {
+    // Padding this row before its last cell used to move the options into
+    // the tags column and fail with "MCQ cards require options".
+    const input = [
+      'TOEIC Part 5,text,word,answer,"note",,,,toeic',
+      '"TOEIC Part 5",mcq-single,"Chon tu dung: She ____ to work.",,"note",go|goes|going|gone',
+    ].join('\n');
+
+    const result = parseCSV(input);
+    expect(result.errors).toEqual([]);
+    expect(result.cards[1].options).toEqual(['go', 'goes', 'going', 'gone']);
+  });
+
+  it('keeps options and correct on a row that stops at the correct cell', () => {
+    const input = [
+      'TOEIC Part 5,text,word,answer,"note",,,,toeic',
+      'TOEIC Part 5,mcq-single,She ____ to work.,,"note",go|goes|going|gone,1',
+    ].join('\n');
+
+    const result = parseCSV(input);
+    expect(result.errors).toEqual([]);
+    expect(result.cards[1].options).toHaveLength(4);
+    expect(result.cards[1].correct).toBe(1);
+    expect(result.cards[1].back).toBe('goes');
+  });
+
+  it('finds options that the model put in the back column', () => {
+    const input = [
+      'deck,kind,front,back,backExtra,options,correct,fuzziness,mediaUrl,tags',
+      'TOEIC Part 5,mcq-single,She ____ to work.,go|goes|going|gone,,,1,,,toeic',
+    ].join('\n');
+
+    const result = parseCSV(input);
+    expect(result.errors).toEqual([]);
+    expect(result.cards[0].options).toEqual(['go', 'goes', 'going', 'gone']);
+    expect(result.cards[0].back).toBe('goes');
+  });
+
+  it('does not take a pipe-separated tags cell for options', () => {
+    const input = [
+      'deck,kind,front,back,backExtra,options,correct,fuzziness,mediaUrl,tags',
+      'TOEIC,mcq-single,She ____ to work.,goes,,,1,,,toeic|grammar',
+    ].join('\n');
+
+    const result = parseCSV(input);
+    expect(result.cards).toHaveLength(0);
+    expect(result.errors[0].message).toContain('MCQ cards require options');
+  });
+
+  it('reads a letter as the correct index', () => {
+    const input = [
+      'deck,kind,front,options,correct',
+      'TOEIC,mcq-single,She ____ to work.,go|goes|going|gone,B',
+    ].join('\n');
+
+    const result = parseCSV(input);
+    expect(result.errors).toEqual([]);
+    expect(result.cards[0].correct).toBe(1);
+  });
+
+  it('rejects a correct index outside the options', () => {
+    const input = [
+      'deck,kind,front,options,correct',
+      'TOEIC,mcq-single,She ____ to work.,go|goes,5',
+    ].join('\n');
+
+    const result = parseCSV(input);
+    expect(result.cards).toHaveLength(0);
+    expect(result.errors[0].message).toContain('outside');
+  });
+
+  it('strips a markdown fence around CSV and JSON', () => {
+    const csv = '```csv\nfront,back\nHello,Xin chao\n```';
+    expect(parseCSV(csv).cards).toHaveLength(1);
+
+    const json = '```json\n[{"front":"Q","back":"A"}]\n```';
+    expect(parseJSON(json).cards).toHaveLength(1);
+  });
+
+  it('accepts JSON options as a pipe string and correct as a letter', () => {
+    const json = JSON.stringify([
+      { front: 'She ____ to work.', kind: 'mcq-single', options: 'go|goes|going|gone', correct: 'B' },
+    ]);
+    const result = parseJSON(json);
+    expect(result.errors).toEqual([]);
+    expect(result.cards[0].options).toHaveLength(4);
+    expect(result.cards[0].back).toBe('goes');
+  });
+
+  it('errors on a JSON MCQ card with no options', () => {
+    const result = parseJSON(JSON.stringify([{ front: 'Q', kind: 'mcq-single' }]));
+    expect(result.cards).toHaveLength(0);
+    expect(result.errors[0].message).toContain('MCQ cards require options');
+  });
+});
