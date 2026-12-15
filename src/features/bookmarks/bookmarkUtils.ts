@@ -151,11 +151,26 @@ export interface MakeCardPrefill {
   backExtra?: string;
 }
 
+// A flashcard back should be ONE easy answer. The saved translation is often a
+// messy, duplicated string like "Tiềm năng; tiềm năng", and it can be empty
+// even when the single-word senses carry the meaning. So take the first clean
+// segment of the translation, falling back to the first sense term, and leave
+// the full POS-grouped list to backExtra.
+export function primaryMeaning(note: Pick<Note, 'translation' | 'senses'>): string {
+  const raw = note.translation?.trim() || note.senses?.[0]?.terms?.[0]?.trim() || '';
+  if (!raw) return '';
+  const first = raw
+    .split(/[;/\n]+/)
+    .map(part => part.trim())
+    .find(Boolean);
+  return first ?? raw;
+}
+
 export function makeCardPrefill(note: Note): MakeCardPrefill {
   const backExtra = sensesMarkdown(note.senses);
   return {
     front: note.text.trim(),
-    back: note.translation?.trim() ?? '',
+    back: primaryMeaning(note),
     ...(backExtra ? { backExtra } : {}),
   };
 }

@@ -28,7 +28,7 @@ export function MakeCardSheet({ open, initial, onClose, onSaved }: MakeCardSheet
   );
 }
 
-function MakeCardBody({ initial, onClose, onSaved }: Omit<MakeCardSheetProps, 'open'>) {
+export function MakeCardBody({ initial, onClose, onSaved }: Omit<MakeCardSheetProps, 'open'>) {
   const toast = useToast();
   const [decks, setDecks] = useState<Deck[] | null>(null);
   const [deckId, setDeckId] = useState<string>(initial?.deckId ?? '');

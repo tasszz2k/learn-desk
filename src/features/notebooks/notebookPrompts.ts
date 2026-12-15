@@ -2,6 +2,8 @@
 // target multi-paragraph authored markdown, not a single captured note.
 
 import type { Notebook } from '@/core/types';
+import { splitInputItems } from '@/features/import/inputItems';
+import { BACK_EXTRA_RULES, buildGeneralPrompt, formatInstructionsFor } from '@/features/import/promptBuilders';
 
 const FORMAT_INSTRUCTION_EXPLAIN = `FORMAT
 Reply in markdown-lite only:
@@ -73,10 +75,32 @@ Produce a learner-friendly summary of this notebook. Lead with a one-line synops
 ${FORMAT_INSTRUCTION_EXPLAIN}`;
 }
 
-// Quiz-generation prompt. The JSON fields MUST match what the Import
-// screen's parser reads (`deck`, `kind`, `front`, ...), because the result is
-// handed to Import through the pending-import key unchanged.
-export function buildNotebookQuizPrompt(notebook: Notebook, body: string): string {
+// A quiz request. `items` is the list a long job is cut into (empty means one
+// request), and `buildPrompt` makes the prompt for any slice of it, the same
+// split the Import screen uses.
+export interface QuizJob {
+  prompt: string;
+  items: string[];
+  buildPrompt: (text: string) => string;
+}
+
+// Notebooks made from the English vocab template carry `type: vocab`. They go
+// through the Import screen's prompt, which covers every item and asks for a
+// backExtra on each card.
+export function isVocabNotebook(notebook: Notebook): boolean {
+  return notebook.properties.type === 'vocab';
+}
+
+// Headings and table rules are structure, not words to learn, and would
+// otherwise count as items (and raise the minimum card count).
+export function vocabItems(body: string): string[] {
+  const lines = body
+    .split(/\r?\n/)
+    .filter(line => !/^\s*#{1,6}\s/.test(line) && !/^[\s:|-]*$/.test(line));
+  return splitInputItems(lines.join('\n'));
+}
+
+function buildGenericQuizPrompt(notebook: Notebook, body: string): string {
   return `You are a flashcard author. Convert the learner's notebook below into a deck of spaced-repetition flashcards they can drill against.
 
 NOTEBOOK
@@ -90,18 +114,23 @@ Produce 8 to 16 high-quality flashcards that test the most important learnable i
 - Roughly a third short-answer (kind=text). Keep canonical answers concise.
 - Up to a third multiple choice (kind=mcq-single) for cards where there are clear distractors.
 
-Skip trivia and avoid duplicating the same fact across multiple cards. Prefer cards that probe understanding, not surface recall.
+Skip trivia and avoid duplicating the same fact across multiple cards. Prefer cards that probe understanding, not surface recall. Use "${notebook.title || 'Notebook'}" as the deck name on every card.
 
-OUTPUT FORMAT
-Reply with a single JSON array (no prose around it, no code fences). Each card is an object:
-{ "deck": "...", "kind": "text|cloze|mcq-single", "front": "...", "back": "...", "backExtra": "...", "options": ["a","b","c","d"], "correct": 0, "canonicalAnswers": ["..."], "tags": ["..."] }
+${BACK_EXTRA_RULES}
 
-Rules:
-- "deck" is the same value on every card: a short, descriptive deck name derived from the notebook title.
-- "kind" is one of: text, cloze, mcq-single.
-- For cloze cards, write the cloze marker inline in the front text using the syntax {{answer}}, and put the answer in "back".
-- For mcq-single, "options" is an array of exactly 4 strings (required) and "correct" is the 0-based index of the right one.
-- For text cards, "back" is the main answer and "canonicalAnswers" lists one or two acceptable answers.
-- The output must be valid JSON: double quotes only, no trailing commas.
-- Do not output any extra commentary or text outside the JSON array.`;
+${formatInstructionsFor()}
+
+Output ONLY the JSON array.`;
+}
+
+export function buildNotebookQuizJob(notebook: Notebook, body: string): QuizJob {
+  if (!isVocabNotebook(notebook)) {
+    const prompt = buildGenericQuizPrompt(notebook, body);
+    return { prompt, items: [], buildPrompt: () => prompt };
+  }
+  const deck = notebook.title || 'English vocab';
+  const buildPrompt = (text: string) =>
+    `${buildGeneralPrompt(text, 'auto', 'mixed')}\n\nUse "${deck}" as the deck name on every card.`;
+  const items = vocabItems(body);
+  return { prompt: buildPrompt(items.length > 0 ? items.join('\n') : body), items, buildPrompt };
 }

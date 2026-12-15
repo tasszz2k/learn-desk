@@ -8,6 +8,7 @@ import {
   filterBookmarks,
   makeCardPrefill,
   matchesFilter,
+  primaryMeaning,
   relativeTime,
   sensesMarkdown,
 } from '../src/features/bookmarks/bookmarkUtils';
@@ -98,6 +99,23 @@ describe('make card prefill', () => {
       backExtra: '* **noun**: ty the, ti the',
     });
     expect(makeCardPrefill(passage).backExtra).toBeUndefined();
+  });
+
+  it('keeps the back to one clean answer and falls back to a sense term', () => {
+    // A duplicated / multi-segment translation becomes a single easy answer.
+    const dup = note({ text: 'potential', translation: 'Tiềm năng; tiềm năng' });
+    expect(primaryMeaning(dup)).toBe('Tiềm năng');
+    expect(makeCardPrefill(dup).back).toBe('Tiềm năng');
+
+    // Empty translation falls back to the first sense term, not a blank back.
+    const noTranslation = note({
+      text: 'potential',
+      senses: [{ pos: 'adjective', posLabel: 'Adj / N', terms: ['tiềm năng', 'tiềm năng'] }],
+    });
+    expect(makeCardPrefill(noTranslation).back).toBe('tiềm năng');
+
+    // No meaning anywhere stays empty.
+    expect(primaryMeaning({ translation: undefined, senses: undefined })).toBe('');
   });
 
   it('skips empty senses and unlabeled parts of speech', () => {

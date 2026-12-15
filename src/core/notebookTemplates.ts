@@ -1,8 +1,8 @@
 // Starter templates for the "+ New from template" flow.
 //
 // We ship a small, learning-focused bundle on purpose: a Blank baseline
-// plus four authoring frames that map to the most common learner moments
-// (capturing a day, a concept, a book/article, or a lecture). Adding more
+// plus five authoring frames that map to the most common learner moments
+// (capturing a day, a concept, a book/article, a lecture, or English vocab). Adding more
 // is cheap -- append a new entry to TEMPLATES and the picker will list
 // it automatically.
 //
@@ -71,6 +71,38 @@ export function instantiateTemplate(
 }
 
 export const TEMPLATES: NotebookTemplate[] = [
+  {
+    // The `type: vocab` property is the switch for the vocab-aware quiz
+    // prompt (notebookPrompts.ts). Do not rename it without updating there.
+    id: 'english-vocab-grammar',
+    name: 'English vocab and grammar',
+    description: 'Paste word lists, phrases and grammar points from a lesson or exam prep. Then use Quiz to make a deck.',
+    defaultTitle: 'English vocab - {{date}}',
+    defaultTags: ['english', 'vocab', 'grammar'],
+    properties: { type: 'vocab', source: '', exam: '', created: '{{date}}' },
+    body: [
+      '# English vocab and grammar - {{date}}',
+      '',
+      '## Source',
+      '',
+      '',
+      '## Vocabulary',
+      '',
+      '',
+      '## Phrases and collocations',
+      '',
+      '',
+      '## Synonyms and word families',
+      '',
+      '',
+      '## Grammar and structures',
+      '',
+      '',
+      '## Traps and notes',
+      '',
+      '',
+    ].join('\n'),
+  },
   {
     id: 'blank',
     name: 'Blank',

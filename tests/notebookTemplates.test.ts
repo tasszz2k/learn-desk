@@ -8,8 +8,8 @@ import {
 } from '../src/core/notebookTemplates';
 
 describe('notebookTemplates registry', () => {
-  it('ships exactly 5 starter templates', () => {
-    expect(TEMPLATES).toHaveLength(5);
+  it('ships exactly 6 starter templates', () => {
+    expect(TEMPLATES).toHaveLength(6);
   });
 
   it('always includes a Blank entry', () => {
@@ -17,9 +17,9 @@ describe('notebookTemplates registry', () => {
     expect(findTemplate('blank')?.body).toBe('');
   });
 
-  it('exposes 4 learning-flavoured templates beyond blank', () => {
+  it('exposes 5 learning-flavoured templates beyond blank', () => {
     const ids = TEMPLATES.map(t => t.id).sort();
-    expect(ids).toEqual(['blank', 'book-article', 'concept', 'daily-log', 'lecture']);
+    expect(ids).toEqual(['blank', 'book-article', 'concept', 'daily-log', 'english-vocab-grammar', 'lecture']);
   });
 
   it('every template has a non-empty name + description and stable id', () => {
@@ -85,6 +85,15 @@ describe('instantiateTemplate', () => {
     expect(inst.title).toBe('Untitled');
     expect(inst.tags).toEqual([]);
     expect(inst.properties).toEqual({});
+  });
+
+  it('english vocab template is marked type=vocab so Quiz uses the vocab prompt', () => {
+    const inst = instantiateTemplate(findTemplate('english-vocab-grammar')!, new Date(2026, 3, 29));
+    expect(inst.properties.type).toBe('vocab');
+    expect(inst.properties.created).toBe('2026-04-29');
+    for (const section of ['## Vocabulary', '## Phrases and collocations', '## Grammar and structures']) {
+      expect(inst.body).toContain(section);
+    }
   });
 
   it('book-article template scaffolds the standard four sections', () => {

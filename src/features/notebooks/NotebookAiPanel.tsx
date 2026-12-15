@@ -5,7 +5,7 @@ import { go } from '@/platform/nav';
 import { Button, CloseIcon, Eyebrow, IconButton, cx, useToast } from '@/ui';
 import NotebookPreview from './NotebookPreview';
 import { CopyIcon } from './icons';
-import { buildNotebookAskPrompt, buildNotebookQuizPrompt, buildNotebookSummarizePrompt } from './notebookPrompts';
+import { buildNotebookAskPrompt, buildNotebookQuizJob, buildNotebookSummarizePrompt } from './notebookPrompts';
 import { canFollowUp, useNotebookAssist } from './ai/useNotebookAssist';
 import { useQuizGeneration } from './ai/useQuizGeneration';
 
@@ -51,7 +51,7 @@ export default function NotebookAiPanel({ notebook, body, onInsertText, onClose 
 
   function makeQuiz() {
     setMode('quiz');
-    void quiz.generate(buildNotebookQuizPrompt(notebook, body));
+    void quiz.generate(buildNotebookQuizJob(notebook, body));
   }
 
   const resultText = mine && (mine.kind === 'running' || mine.kind === 'success') ? mine.text : '';
@@ -135,9 +135,9 @@ export default function NotebookAiPanel({ notebook, body, onInsertText, onClose 
           ) : showQuiz ? (
             <p className="m-0">
               {quiz.state.kind === 'running'
-                ? `Writing cards from this note${quiz.state.liveCount > 0 ? `: ${quiz.state.liveCount} so far` : '...'}`
+                ? `Writing cards from this note${quiz.state.batches > 1 ? ` (batch ${quiz.state.batch} of ${quiz.state.batches})` : ''}${quiz.state.liveCount > 0 ? `: ${quiz.state.liveCount} so far` : '...'}`
                 : quiz.state.kind === 'success'
-                  ? `${quiz.state.count} cards are ready. Opening Import so you can check them.`
+                  ? `${quiz.state.count} cards are ready. Opening Import so you can check them.${quiz.state.note ? ` ${quiz.state.note}` : ''}`
                   : 'Turn this note into flashcards. You review them on the Import screen before they are saved.'}
             </p>
           ) : mine ? (

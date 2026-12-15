@@ -1,7 +1,6 @@
 import {
   parseBackExtra,
-  parseIpaLine,
-  lineTextFromRuns,
+  splitTrailingIpaRuns,
   type InlineRun,
   type IpaEntry,
 } from '@/core/markdown';
@@ -25,9 +24,11 @@ function IpaLine({ entries, keyPrefix }: { entries: IpaEntry[]; keyPrefix: strin
     <div className="my-1 flex flex-wrap items-center gap-x-4 gap-y-1.5">
       {entries.map((e, ei) => (
         <div key={`${keyPrefix}-ipa-${ei}`} className="inline-flex items-center gap-2">
-          <span className="rounded border border-rule-strong bg-paper px-[7px] py-0.5 font-mono text-[10px] font-medium tracking-[0.08em] text-muted uppercase">
-            {e.region}
-          </span>
+          {e.region && (
+            <span className="rounded border border-rule-strong bg-paper px-[7px] py-0.5 font-mono text-[10px] font-medium tracking-[0.08em] text-muted uppercase">
+              {e.region}
+            </span>
+          )}
           <span className="font-mono text-[14px] text-ink-2">{e.ipa}</span>
         </div>
       ))}
@@ -49,8 +50,15 @@ export default function RenderBackExtra({ text, compact = false }: RenderBackExt
             <div key={`p-${bi}`} className="mb-2 last:mb-0">
               {block.lines.map((line, li) => {
                 const key = `p-${bi}-l-${li}`;
-                const ipa = parseIpaLine(lineTextFromRuns(line));
-                if (ipa) return <IpaLine key={key} entries={ipa} keyPrefix={key} />;
+                const split = splitTrailingIpaRuns(line);
+                if (split) {
+                  return (
+                    <div key={key}>
+                      {split.head.length > 0 && <div>{renderInline(split.head, `${key}-h`)}</div>}
+                      <IpaLine entries={split.entries} keyPrefix={key} />
+                    </div>
+                  );
+                }
                 return <div key={key}>{renderInline(line, key)}</div>;
               })}
             </div>

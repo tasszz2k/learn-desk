@@ -58,6 +58,71 @@ export function parseIpaLine(text: string): IpaEntry[] | null {
   return entries.length > 0 ? entries : null;
 }
 
+// Cards written by hand or by other tools often put the pronunciation at the
+// end of the headword line and skip the region tags, for example
+// "Complete (verb) /kəm'plit/ /kəm'plit/". The tail must start after
+// whitespace so "and/or" and "1/2" never match.
+const IPA_TAIL_RE = /(?:^|\s)((?:(?:(?:us|uk|gb|au)\s*:?\s*)?\/[^/\s][^/]*\/\s*){1,4})$/i;
+const IPA_TAIL_TOKEN_RE = /(?:(us|uk|gb|au)\s*:?\s*)?(\/[^/\s][^/]*\/)/gi;
+// Plain ASCII letters between slashes look like a path ("/usr/bin/"), not IPA.
+const PLAIN_ASCII_RE = /^[A-Za-z0-9 ]*$/;
+
+/**
+ * Split a trailing pronunciation off a line. Returns the text before it
+ * (`head`, may be empty) and the entries. Untagged entries get `us` then `uk`
+ * when there are two, and an empty region when there is only one.
+ */
+export function splitTrailingIpa(text: string): { head: string; entries: IpaEntry[] } | null {
+  const tail = IPA_TAIL_RE.exec(text);
+  if (!tail) return null;
+
+  const raw: { region: string; ipa: string }[] = [];
+  IPA_TAIL_TOKEN_RE.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = IPA_TAIL_TOKEN_RE.exec(tail[1])) !== null) {
+    const body = m[2].slice(1, -1);
+    if (!m[1] && PLAIN_ASCII_RE.test(body)) return null;
+    raw.push({ region: (m[1] ?? '').toLowerCase(), ipa: m[2] });
+  }
+  if (raw.length === 0) return null;
+
+  const untagged = raw.every(e => e.region === '');
+  const entries = raw.map((e, i) => (
+    untagged && raw.length === 2 ? { ...e, region: i === 0 ? 'us' : 'uk' } : e
+  ));
+  const head = text.slice(0, tail.index).trimEnd();
+  return { head, entries };
+}
+
+/**
+ * Same as splitTrailingIpa, but for a parsed line: the head keeps its bold
+ * runs, so "**Complete** (verb) /x/ /y/" still renders the headword bold.
+ */
+export function splitTrailingIpaRuns(
+  runs: InlineRun[],
+): { head: InlineRun[]; entries: IpaEntry[] } | null {
+  const last = runs[runs.length - 1];
+  if (!last || last.bold) return null;
+  const prefix = runs.slice(0, -1);
+  const prefixText = lineTextFromRuns(prefix);
+  // Re-run on the joined text so a tail that starts right after a bold run
+  // still gets its whitespace boundary.
+  const split = splitTrailingIpa(`${prefixText}${last.text}`);
+  if (!split) return null;
+  const headLen = split.head.length;
+  if (headLen === 0) return { head: [], entries: split.entries };
+
+  const head: InlineRun[] = [];
+  let used = 0;
+  for (const r of runs) {
+    if (used >= headLen) break;
+    const take = Math.min(r.text.length, headLen - used);
+    head.push({ text: r.text.slice(0, take), bold: r.bold });
+    used += take;
+  }
+  return { head, entries: split.entries };
+}
+
 /** Concatenate run text - useful for re-checking a parsed line against pattern detectors. */
 export function lineTextFromRuns(runs: InlineRun[]): string {
   return runs.map(r => r.text).join('');
@@ -105,13 +170,21 @@ export function parseBackExtra(text: string): BackExtraBlock[] {
       i++;
     }
 
-    const firstTrimmed = blockLines[0].trimStart();
-    const isList = BULLET_RE.test(firstTrimmed);
+    // Hand-written cards often put bullets right under a prose line with no
+    // blank line between them. Split there so the bullets still render as a list.
+    const firstBullet = blockLines.findIndex(ln => BULLET_RE.test(ln.trimStart()));
+    if (firstBullet > 0) {
+      blocks.push({
+        type: 'paragraph',
+        lines: blockLines.slice(0, firstBullet).map(ln => parseInline(ln.trim())),
+      });
+    }
+    const listLines = firstBullet >= 0 ? blockLines.slice(firstBullet) : [];
 
-    if (isList) {
+    if (listLines.length > 0) {
       const items: ListItem[] = [];
       let current: ListItem | null = null;
-      for (const ln of blockLines) {
+      for (const ln of listLines) {
         const trimmed = ln.trimStart();
         const bulletMatch = BULLET_RE.exec(trimmed);
         if (bulletMatch) {
@@ -155,7 +228,7 @@ function renderInlineHTML(runs: InlineRun[]): string {
 function renderIpaHTML(entries: IpaEntry[]): string {
   const parts = entries.map(e =>
     `<span class="scrolllearn-quiz-ipa-entry">`
-    + `<span class="scrolllearn-quiz-ipa-region">${escapeHTML(e.region)}</span>`
+    + (e.region ? `<span class="scrolllearn-quiz-ipa-region">${escapeHTML(e.region)}</span>` : '')
     + `<span class="scrolllearn-quiz-ipa-text">${escapeHTML(e.ipa)}</span>`
     + `</span>`
   ).join('');
@@ -173,8 +246,13 @@ export function renderBackExtraHTML(text: string): string {
   return blocks.map(block => {
     if (block.type === 'paragraph') {
       const inner = block.lines.map(runs => {
-        const ipa = parseIpaLine(lineTextFromRuns(runs));
-        if (ipa) return renderIpaHTML(ipa);
+        const split = splitTrailingIpaRuns(runs);
+        if (split) {
+          const head = split.head.length > 0
+            ? `<div class="scrolllearn-quiz-back-extra-line">${renderInlineHTML(split.head)}</div>`
+            : '';
+          return head + renderIpaHTML(split.entries);
+        }
         return `<div class="scrolllearn-quiz-back-extra-line">${renderInlineHTML(runs)}</div>`;
       }).join('');
       return `<div class="scrolllearn-quiz-back-extra-p">${inner}</div>`;

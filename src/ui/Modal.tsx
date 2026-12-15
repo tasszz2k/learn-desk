@@ -33,6 +33,14 @@ export function Modal({
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
 
+  // Callers pass an inline onClose, so its identity changes on every render.
+  // As an effect dependency it re-ran the focus-the-panel step after each
+  // keystroke in a form inside the modal and stole focus from the input.
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
   useEffect(() => {
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
@@ -40,7 +48,7 @@ export function Modal({
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape' && dismissible) {
         e.preventDefault();
-        onClose();
+        onCloseRef.current();
       }
     }
     window.addEventListener('keydown', onKey);
@@ -49,7 +57,7 @@ export function Modal({
       window.removeEventListener('keydown', onKey);
       previous?.focus?.();
     };
-  }, [open, dismissible, onClose]);
+  }, [open, dismissible]);
 
   if (!open) return null;
 

@@ -192,6 +192,21 @@ function coverageRule(userContent: string, cardCount: CardCount): string {
   return `COVERAGE (hard rule): the input is a list of ${items} items. Make cards for EVERY item and never skip one. The output must have at least ${items} cards in total: one card per item at minimum, and for mixed card types 2-3 cards per item in different shapes (text, cloze, mcq-single). Before you answer, count the items you covered against the ${items} in the input.`;
 }
 
+// Shared with the notebook quiz prompt so both paths ask for the same
+// reveal panel on every learnable card.
+export const BACK_EXTRA_RULES = `NON-NEGOTIABLE RULE: every card that teaches a real learnable item (vocab, idiom, grammar point, concept) MUST have a non-empty backExtra column. This applies equally to text, cloze, mcq-single, and mcq-multi rows. There is NO mcq exception and NO cloze exception. Skip backExtra ONLY for pure-recall drills with no surrounding context worth teaching (e.g. "What is 7x8?").
+
+When you generate multiple cards for the same item (text + cloze + mcq-single all targeting the same word/structure), every card MUST have its OWN backExtra body, and those bodies MUST teach the item from DIFFERENT angles. Do NOT copy the same paragraph across rows, and do NOT leave any row empty. Suggested angles per kind: text -> definition + word family + meaning; cloze -> syntax + collocations + sentence patterns; mcq-single -> contrast against the distractors and common confusions. Vary the example sentences across the cluster too.
+
+Make backExtra meaningful and dense: lead with the headword in **bold** plus part of speech, give a clear meaning, include at least one natural example sentence with its translation when relevant, and add word family / collocations / register / contrast with a near-synonym whenever those help. Length is uncapped - long is fine if every line earns its place.
+
+For VOCABULARY items specifically, add a pronunciation line directly under the headword/POS line in the format "us /IPA/   uk /IPA/" (use proper IPA characters: ə, æ, ɪ, ʃ, ŋ, ˈ, etc., not ASCII). Skip the IPA line for grammar points, idioms, and concepts where pronunciation is not the unit of learning.
+
+Markdown-lite: blank line = paragraph break, "* " = bulleted list, indented lines under a bullet = continuation lines (use for the "-> translation" line under each example), **word** = bold.
+
+VERIFICATION CHECKLIST (run before emitting the final output)
+Scan every row. If any learnable-item card (including mcq-single, mcq-multi, and cloze rows) has an empty backExtra, fix it now. If two rows in the same cluster share the same backExtra body, rewrite one. For vocab items, confirm the IPA pronunciation line is present right under the headword. Confirm every backExtra reads as a coherent finished passage - no sentence cut off mid-clause, no paragraph collides with the next ("...independent and  (adverb)" is a FAILURE). Only then emit the data.`;
+
 export function buildGeneralPrompt(
   userContent: string,
   cardCount: CardCount,
@@ -206,24 +221,12 @@ export function buildGeneralPrompt(
           ? 'Generate fill-in-the-blank cloze cards: each front is a sentence with the target word wrapped in {{double-braces}}, and the back contains just that word.'
           : 'Mix card types in roughly these proportions: ~40% mcq-single, ~30% text, ~30% cloze. Vary which kind tests which item; do not generate three identical-shape cards in a row.';
   const formatInstructions = formatInstructionsFor();
-  const backExtraNote = `NON-NEGOTIABLE RULE: every card that teaches a real learnable item (vocab, idiom, grammar point, concept) MUST have a non-empty backExtra column. This applies equally to text, cloze, mcq-single, and mcq-multi rows. There is NO mcq exception and NO cloze exception. Skip backExtra ONLY for pure-recall drills with no surrounding context worth teaching (e.g. "What is 7x8?").
-
-When you generate multiple cards for the same item (text + cloze + mcq-single all targeting the same word/structure), every card MUST have its OWN backExtra body, and those bodies MUST teach the item from DIFFERENT angles. Do NOT copy the same paragraph across rows, and do NOT leave any row empty. Suggested angles per kind: text -> definition + word family + meaning; cloze -> syntax + collocations + sentence patterns; mcq-single -> contrast against the distractors and common confusions. Vary the example sentences across the cluster too.
-
-Make backExtra meaningful and dense: lead with the headword in **bold** plus part of speech, give a clear meaning, include at least one natural example sentence with its translation when relevant, and add word family / collocations / register / contrast with a near-synonym whenever those help. Length is uncapped - long is fine if every line earns its place.
-
-For VOCABULARY items specifically, add a pronunciation line directly under the headword/POS line in the format "us /IPA/   uk /IPA/" (use proper IPA characters: ə, æ, ɪ, ʃ, ŋ, ˈ, etc., not ASCII). Skip the IPA line for grammar points, idioms, and concepts where pronunciation is not the unit of learning.
-
-Markdown-lite: blank line = paragraph break, "* " = bulleted list, indented lines under a bullet = continuation lines (use for the "-> translation" line under each example), **word** = bold.
-
-VERIFICATION CHECKLIST (run before emitting the final output)
-Scan every row. If any learnable-item card (including mcq-single, mcq-multi, and cloze rows) has an empty backExtra, fix it now. If two rows in the same cluster share the same backExtra body, rewrite one. For vocab items, confirm the IPA pronunciation line is present right under the headword. Confirm every backExtra reads as a coherent finished passage - no sentence cut off mid-clause, no paragraph collides with the next ("...independent and  (adverb)" is a FAILURE). Only then emit the data.`;
   const trimmed = userContent.trim();
   const coverage = coverageRule(trimmed, cardCount);
   const isRawData = trimmed.length > 200 || trimmed.includes('\n') || coverage !== '';
   return isRawData
-    ? `Convert the following content into ${countPhrase(cardCount, 'raw')}.\n\n---\n${trimmed}\n---\n\n${cardTypeInstructions}${coverage ? `\n\n${coverage}` : ''}\n\n${backExtraNote}\n\n${formatInstructions}\n\nOutput ONLY the JSON array.`
-    : `Create ${countPhrase(cardCount, 'topic')} on: ${trimmed || '[topic]'}\n\n${cardTypeInstructions}\n\n${backExtraNote}\n\n${formatInstructions}\n\nOutput ONLY the JSON array.`;
+    ? `Convert the following content into ${countPhrase(cardCount, 'raw')}.\n\n---\n${trimmed}\n---\n\n${cardTypeInstructions}${coverage ? `\n\n${coverage}` : ''}\n\n${BACK_EXTRA_RULES}\n\n${formatInstructions}\n\nOutput ONLY the JSON array.`
+    : `Create ${countPhrase(cardCount, 'topic')} on: ${trimmed || '[topic]'}\n\n${cardTypeInstructions}\n\n${BACK_EXTRA_RULES}\n\n${formatInstructions}\n\nOutput ONLY the JSON array.`;
 }
 
 export function buildTranslationPrompt(
@@ -284,6 +287,12 @@ ANSWER LANGUAGE (IMPORTANT)
 CARD KIND GUIDANCE
 - text translation (English-answer preferred):
   * Preferred shape: front = a short Vietnamese cue / definition / synonym, back = the English word or phrase from the source. Keep back 1-5 words. Use || to list equally valid English alternatives.
+  * ONE CLEAR ANSWER (hard rule): the learner types the answer, so the cue must point to ONE answer they can reach. Never use a vague cue that fits several English words, such as a bare list of Vietnamese synonyms ("hoàn thành; hoàn chỉnh" fits complete, finish, finished, accomplished and whole). For each text card do ALL of these:
+    - Add the part of speech and a short disambiguating hint in the cue, e.g. "hoàn chỉnh (tính từ): có đủ mọi phần, không thiếu gì" or "hoàn thành (động từ): làm xong một việc".
+    - Give the first letter and the letter count when the cue is still loose, e.g. "c_______ (8 chữ cái)".
+    - Put EVERY English word that fits the cue in back, separated by || (e.g. "complete||finished"). A learner who types a valid synonym must not be marked wrong.
+    - Never join two senses in one cue with ";" or "/". One sense per card. If the item has two senses, make two cards.
+    - If you cannot make the cue point to one answer, use a cloze or mcq-single card for that item instead.
   * Variety shape (~20-30%): front = English item from the source, back = concise Vietnamese translation, 1-5 words.
 - mcq-single (English-answer preferred):
   * Preferred shape: question shows a Vietnamese cue (or English context with a blank), the 4 options are English candidates, one correct. Distractors come from cluster mates whenever possible.

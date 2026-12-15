@@ -9,7 +9,7 @@ import { useNow } from '@/features/study/useNow';
 import { KIND_SHORT_LABEL, KIND_TONE } from '@/features/study/utils';
 import CardEditSheet from './CardEditSheet';
 import CardPreview from './CardPreview';
-import { MakeCardSheet } from './MakeCardSheet';
+import { AddSheet } from './AddSheet';
 import { deckColor, deckCounts, filterCards, relativeDue, sortDecks, type CardFilter, type DueTone } from './deckUtils';
 import { fieldClass } from './formStyles';
 
@@ -243,6 +243,7 @@ export default function DecksScreen({ route }: DecksScreenProps) {
                 <PlusIcon size={16} />
                 New deck
               </Button>
+              <Button onClick={() => setAddOpen(true)}>Add words or cards</Button>
               <Button onClick={() => go('import')}>Import cards</Button>
             </div>
           </div>
@@ -261,7 +262,7 @@ export default function DecksScreen({ route }: DecksScreenProps) {
               </Button>
               <Button variant="filled" className="text-[14px]" onClick={() => setAddOpen(true)}>
                 <PlusIcon size={16} />
-                Add card
+                Add
               </Button>
               <Menu
                 label="Deck actions"
@@ -300,7 +301,7 @@ export default function DecksScreen({ route }: DecksScreenProps) {
                 <div className="flex flex-col items-center gap-3 py-12 text-center">
                   <div className="text-[16px] font-semibold text-ink">No cards in this deck yet</div>
                   <div className="flex gap-2.5">
-                    <Button variant="filled" onClick={() => setAddOpen(true)}>Add card</Button>
+                    <Button variant="filled" onClick={() => setAddOpen(true)}>Add words or cards</Button>
                     <Button onClick={() => go('import')}>Import cards</Button>
                   </div>
                 </div>
@@ -388,12 +389,13 @@ export default function DecksScreen({ route }: DecksScreenProps) {
         )}
       </Modal>
 
-      <MakeCardSheet
+      <AddSheet
         open={addOpen}
-        initial={selected ? { deckId: selected.id } : undefined}
+        deckId={selected?.id}
         onClose={() => setAddOpen(false)}
-        onSaved={card => {
-          if (card.deckId !== selected?.id) selectDeck(card.deckId);
+        onAdded={id => {
+          if (id !== selected?.id) selectDeck(id);
+          void data.reload();
         }}
       />
       <CardEditSheet card={editing} onClose={() => setEditing(null)} />
