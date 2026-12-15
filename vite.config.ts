@@ -3,6 +3,7 @@ import { build, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { createHash } from 'crypto';
+import { execSync } from 'child_process';
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { join, relative, resolve, sep } from 'path';
 import pkg from './package.json';
@@ -84,6 +85,23 @@ function serviceWorkerPlugin(): Plugin {
   };
 }
 
+// The patch number is the git commit count, so every deploy gets a new
+// version with no manual bump and no bot commit back to main. package.json
+// only sets major.minor. A shallow clone gives a wrong count, so the deploy
+// workflow checks out full history. Without git the package.json version is used.
+function appVersion(): string {
+  try {
+    const count = execSync('git rev-list --count HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
+      .toString()
+      .trim();
+    if (!/^\d+$/.test(count)) return pkg.version;
+    const [major, minor] = pkg.version.split('.');
+    return `${major}.${minor}.${count}`;
+  } catch {
+    return pkg.version;
+  }
+}
+
 export default defineConfig({
   // GitHub Pages serves the app from https://tasszz2k.github.io/learn-desk/.
   base: '/learn-desk/',
@@ -95,7 +113,7 @@ export default defineConfig({
   },
   define: {
     __APP_NAME__: JSON.stringify('Learn Desk'),
-    __APP_VERSION__: JSON.stringify(pkg.version),
+    __APP_VERSION__: JSON.stringify(appVersion()),
   },
   server: {
     port: 5173,

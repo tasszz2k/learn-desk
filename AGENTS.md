@@ -59,7 +59,7 @@ There is no `chrome.*` in this repo. `@types/chrome` is not installed, so a `chr
 | `platform/bus.ts` | `chrome.runtime.sendMessage` | `send<T>(message)` returns `Response<T>`. Calls `src/router` in the page. |
 | `platform/nav.ts` | `chrome.tabs.create`, `chrome.runtime.getURL` | `go(hash)` and `assetUrl(path)` for files in `public/`. |
 | `platform/files.ts` | `file://` access | `pickPdf()`, `pickFile(accept)`. |
-| `platform/meta.ts` | `chrome.runtime.getManifest` | `APP_NAME`, `APP_VERSION`. |
+| `platform/meta.ts` | `chrome.runtime.getManifest` | `APP_NAME`, `APP_VERSION`. The version is `major.minor` from `package.json` plus the git commit count as patch (set in `vite.config.ts`). Change `package.json` only for a major or minor bump. |
 
 Rules:
 
