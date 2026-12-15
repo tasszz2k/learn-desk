@@ -3,6 +3,7 @@
 
 import { assetUrl } from '@/platform/nav';
 import { isUpdateBlocked } from './updateBlockers';
+import { staleShellCaches } from './swRules';
 
 type UpdateListener = (available: boolean) => void;
 
@@ -73,6 +74,29 @@ async function registerServiceWorker(): Promise<void> {
   } catch (err) {
     console.warn('[LearnDesk] service worker registration failed', err);
   }
+}
+
+// Escape hatch for a stuck or stale install: drop this app's service worker
+// and shell caches, then load everything from the network. Only learndesk-shell-*
+// caches go (an empty `current` matches all of them); decks and notebooks live
+// in IndexedDB and are never touched.
+export async function hardReload(): Promise<void> {
+  try {
+    if ('serviceWorker' in navigator) {
+      // The GitHub Pages origin is shared, so skip other apps' workers.
+      const scope = new URL(import.meta.env.BASE_URL, window.location.origin).href;
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.filter(r => r.scope === scope).map(r => r.unregister()));
+    }
+    if ('caches' in window) {
+      const names = staleShellCaches(await caches.keys(), '');
+      await Promise.all(names.map(n => caches.delete(n)));
+    }
+  } catch (err) {
+    // Reload anyway: a partial clean still beats staying on a broken build.
+    console.warn('[LearnDesk] hard reload cleanup failed', err);
+  }
+  window.location.reload();
 }
 
 export async function requestPersistentStorage(): Promise<boolean> {
