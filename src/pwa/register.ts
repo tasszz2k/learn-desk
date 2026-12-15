@@ -4,15 +4,12 @@
 import { assetUrl } from '@/platform/nav';
 import { isUpdateBlocked } from './updateBlockers';
 import { staleShellCaches } from './swRules';
+import { UPDATE_CHECK_TIMER_MS, shouldCheckForUpdate } from './updateSchedule';
 
 type UpdateListener = (available: boolean) => void;
 
 let waitingWorker: ServiceWorker | null = null;
 const updateListeners = new Set<UpdateListener>();
-
-// iPad keeps a home-screen app suspended for days, so a check on resume
-// finds new deploys. Throttled to keep wake-ups cheap.
-const UPDATE_CHECK_INTERVAL_MS = 30 * 60 * 1000;
 
 function setWaiting(worker: ServiceWorker | null): void {
   waitingWorker = worker;
@@ -47,13 +44,28 @@ function watchRegistration(reg: ServiceWorkerRegistration): void {
     });
   });
 
-  let lastCheck = Date.now();
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'visible') return;
-    if (Date.now() - lastCheck < UPDATE_CHECK_INTERVAL_MS) return;
-    lastCheck = Date.now();
+  let lastCheckAt: number | null = null;
+  const check = (): void => {
+    const now = Date.now();
+    const ctx = {
+      lastCheckAt,
+      now,
+      online: navigator.onLine,
+      visible: document.visibilityState === 'visible',
+    };
+    if (!shouldCheckForUpdate(ctx)) return;
+    lastCheckAt = now;
     void reg.update().catch(() => undefined);
-  });
+  };
+
+  // A home-screen app is resumed, not reloaded, so resume and focus are the
+  // moments a new deploy is found. `online` covers a deploy made while the
+  // device had no network.
+  document.addEventListener('visibilitychange', check);
+  window.addEventListener('focus', check);
+  window.addEventListener('online', check);
+  window.setInterval(check, UPDATE_CHECK_TIMER_MS);
+  check();
 }
 
 async function registerServiceWorker(): Promise<void> {

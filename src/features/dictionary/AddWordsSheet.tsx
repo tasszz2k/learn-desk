@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState, type FormEvent, type JSX } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type JSX, type KeyboardEvent } from 'react';
+import { stripInlineMarks } from '@/core/markdown';
 import RenderBackExtra from '@/features/study/RenderBackExtra';
 import type { Card, Deck, Settings } from '@/core/types';
-import { buildBackExtra, buildVocabCard, formatIpa, shortGloss, type VocabEntry } from '@/core/dictionary';
+import { VOCAB_POS, buildBackExtra, buildVocabCard, cleanSynonyms, formatIpa, shortGloss, type VocabEntry } from '@/core/dictionary';
 import { send } from '@/platform/bus';
-import { Button, Chip, ChevronDownIcon, FilterChip, Modal, Segmented, Select, cx, useToast } from '@/ui';
+import { Button, Chip, ChevronDownIcon, FilterChip, Modal, ProgressStatus, Segmented, Select, cx, useToast } from '@/ui';
 import { fieldClass } from '@/features/decks/formStyles';
 import { toggleBold, toggleBullets, type Edit } from './noteFormat';
+import { useWordSuggestions } from './useWordSuggestions';
 import { lookupMany, lookupWord, type LookupStatus } from './wordLookup';
 import { VOCAB_SETS, uniqueWords, type VocabSet } from './vocabSets';
 
@@ -50,8 +52,13 @@ export function AddWordsBody({ deckId: initialDeckId, onClose, onAdded }: Omit<A
   const [setsOpen, setSetsOpen] = useState(false);
 
   const [input, setInput] = useState('');
+  const [showSug, setShowSug] = useState(false);
+  const [activeSug, setActiveSug] = useState(-1);
+  const listId = useId();
   const [staged, setStaged] = useState<Staged[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
+  // Set only while a whole word set is looked up, so the bar can fill.
+  const [lookupProgress, setLookupProgress] = useState<{ done: number; total: number } | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const alive = useRef(true);
@@ -96,21 +103,51 @@ export function AddWordsBody({ deckId: initialDeckId, onClose, onAdded }: Omit<A
     return added;
   }
 
-  async function handleLookup(e: FormEvent) {
-    e.preventDefault();
-    const word = input.trim();
+  async function runLookup(raw: string) {
+    const word = raw.trim();
     if (!word || busy) return;
     if (staged.some(s => s.key === wordKey(word))) {
       setError(`"${word}" is already in the list.`);
       return;
     }
     setError(null);
-    setBusy(`Looking up "${word}"...`);
+    setShowSug(false);
+    setBusy(`Looking up "${word}"`);
     const result = await lookupWord(word, { ai: hasKey });
     if (!alive.current) return;
     setBusy(null);
     stage([result]);
     setInput('');
+  }
+
+  function handleLookup(e: FormEvent) {
+    e.preventDefault();
+    const picked = showSug && activeSug >= 0 ? suggestions[activeSug] : undefined;
+    void runLookup(picked ?? input);
+  }
+
+  function pickSuggestion(word: string) {
+    setInput(word);
+    void runLookup(word);
+  }
+
+  function handleInputKey(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'Escape' && showSug && suggestions.length > 0) {
+      // Close the dropdown only: Escape would otherwise close the whole modal.
+      e.preventDefault();
+      e.stopPropagation();
+      setShowSug(false);
+      return;
+    }
+    if (suggestions.length === 0) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setShowSug(true);
+      setActiveSug(i => (i + 1) % suggestions.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveSug(i => (i <= 0 ? suggestions.length - 1 : i - 1));
+    }
   }
 
   async function handleSet(set: VocabSet) {
@@ -121,12 +158,14 @@ export function AddWordsBody({ deckId: initialDeckId, onClose, onAdded }: Omit<A
       setError('Every word of this set is already in the list.');
       return;
     }
-    setBusy(`Looking up 0/${words.length}...`);
+    setBusy('Looking up words');
+    setLookupProgress({ done: 0, total: words.length });
     const results = await lookupMany(words, { ai: hasKey }, (done, total) => {
-      if (alive.current) setBusy(`Looking up ${done}/${total}...`);
+      if (alive.current) setLookupProgress({ done, total });
     });
     if (!alive.current) return;
     setBusy(null);
+    setLookupProgress(null);
     stage(results);
   }
 
@@ -188,6 +227,9 @@ export function AddWordsBody({ deckId: initialDeckId, onClose, onAdded }: Omit<A
     }
   }
 
+  const stagedKeys = useMemo(() => new Set(staged.map(s => s.key)), [staged]);
+  const { suggestions, loading, open: sugOpen } = useWordSuggestions(input, showSug && busy === null, stagedKeys);
+
   if (decks === null) {
     return <div className="py-8 text-center text-[14px] text-muted">Loading decks...</div>;
   }
@@ -244,29 +286,89 @@ export function AddWordsBody({ deckId: initialDeckId, onClose, onAdded }: Omit<A
         )}
       </section>
 
-      <form onSubmit={e => void handleLookup(e)} className="flex flex-col gap-2">
-        <label htmlFor="add-words-input" className="text-[13px] font-semibold text-ink-2">Type a word</label>
+      <form onSubmit={handleLookup} className="flex flex-col gap-2">
+        <label htmlFor="add-words-input" className="text-[13px] font-semibold text-ink-2">Type a word or phrase</label>
         <div className="flex gap-2">
-          <input
-            id="add-words-input"
-            autoFocus
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            className={cx(fieldClass, 'h-11 min-w-0 flex-1 py-0')}
-            value={input}
-            onChange={e => setInput(e.target.value)}
-            placeholder="territory"
-          />
+          <div className="relative min-w-0 flex-1">
+            <input
+              id="add-words-input"
+              role="combobox"
+              aria-expanded={suggestions.length > 0}
+              aria-controls={listId}
+              aria-autocomplete="list"
+              aria-activedescendant={activeSug >= 0 ? `${listId}-${activeSug}` : undefined}
+              autoComplete="off"
+              autoFocus
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              className={cx(fieldClass, 'h-11 py-0')}
+              value={input}
+              onChange={e => {
+                setInput(e.target.value);
+                setShowSug(true);
+                setActiveSug(-1);
+              }}
+              onFocus={() => setShowSug(true)}
+              onBlur={() => setShowSug(false)}
+              onKeyDown={handleInputKey}
+              placeholder="territory, in a timely manner"
+            />
+          </div>
           <Button type="submit" variant="filled" disabled={!input.trim() || busy !== null}>Look up</Button>
         </div>
+        {sugOpen && (
+          // In the flow, not floating: the modal scrolls, so a floating list
+          // would be cut off at the modal's bottom edge.
+          <div className="overflow-hidden rounded-[12px] border border-rule-strong bg-card">
+            <div className="border-b border-chip px-3 pt-2 pb-1.5 font-mono text-[11px] font-medium tracking-[0.14em] text-muted uppercase">
+              Suggestions
+            </div>
+            <ul
+              id={listId}
+              role="listbox"
+              aria-label="Suggestions"
+              // Fixed height: the modal is centered, so a list that grows or
+              // shrinks with the item count would move the whole dialog.
+              className="m-0 grid h-[190px] list-none auto-rows-[44px] grid-cols-2 content-start gap-0.5 overflow-y-auto p-1 portrait:h-[264px] portrait:grid-cols-1"
+            >
+              {suggestions.length === 0 && (
+                <li role="presentation" className="col-span-full flex h-11 items-center px-3 text-[14px] text-muted">
+                  {loading ? 'Searching...' : 'No suggestions'}
+                </li>
+              )}
+              {suggestions.map((word, i) => (
+                <li
+                  key={word}
+                  id={`${listId}-${i}`}
+                  role="option"
+                  aria-selected={i === activeSug}
+                  // mousedown would blur the input and close the list before the click lands.
+                  onMouseDown={e => e.preventDefault()}
+                  onClick={() => pickSuggestion(word)}
+                  className={cx(
+                    'flex min-h-11 cursor-pointer items-center gap-2 rounded-[8px] px-3 text-[15px] transition-colors',
+                    i === activeSug ? 'bg-clay-tint text-clay-dark' : 'text-ink-2 hover:bg-chip',
+                  )}
+                >
+                  <span className="min-w-0 flex-1 truncate">
+                    <Highlight text={word} query={input.trim()} />
+                  </span>
+                  {/\s/.test(word) && (
+                    <span className="shrink-0 rounded-md bg-chip px-1.5 py-0.5 text-[11px] font-semibold text-muted">phrase</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <p className="m-0 text-[12px] text-muted">
           Tip: add a few words (5 is perfect) and review them daily for long-term memory.
-          {hasKey ? ' Gemini fills any missing IPA, meaning or example.' : ' Add a Gemini key in Settings to fill gaps with AI.'}
+          {hasKey ? ' Gemini fills any missing IPA, meaning or example.' : ' Add a Gemini key in Settings to fill gaps with AI, and to get IPA for phrases.'}
         </p>
       </form>
 
-      {busy && <div role="status" className="text-[14px] font-medium text-clay-dark">{busy}</div>}
+      {busy && <ProgressStatus label={busy} dots progress={lookupProgress ?? undefined} />}
       {error && <div role="alert" className="text-[13px] font-medium text-danger">{error}</div>}
 
       {staged.length > 0 && (
@@ -317,21 +419,27 @@ function StagedCard({
             <span className="font-serif text-[20px] font-semibold text-ink">{entry.word}</span>
             {gloss && <span className="text-[14px] text-ink-2">- {gloss}</span>}
           </div>
-          {entry.definition && <p className="m-0 mt-1 text-[14px] text-ink-2">{entry.definition}</p>}
-          {entry.example && <p className="m-0 mt-1 text-[14px] text-muted italic">{entry.example}</p>}
+          {entry.definition && <p className="m-0 mt-1 text-[14px] text-ink-2">{stripInlineMarks(entry.definition)}</p>}
+          {entry.example && <p className="m-0 mt-1 text-[14px] text-muted italic">{stripInlineMarks(entry.example)}</p>}
+          {entry.synonyms.length > 0 && (
+            <p className="m-0 mt-1 text-[14px] text-ink-2">
+              <span className="font-semibold">Synonyms:</span> {entry.synonyms.join(', ')}
+            </p>
+          )}
         </div>
         <Chip tone={note.tone} className="shrink-0">{note.label}</Chip>
       </div>
 
       {editing && (
         <div className="mt-3 grid grid-cols-2 gap-2 portrait:grid-cols-1">
-          <EditField label="Part of speech" value={entry.pos} onChange={v => onChange({ pos: v })} />
+          <TypeField value={entry.pos} onChange={v => onChange({ pos: v })} />
           <EditField label="IPA (US)" value={entry.ipaUs} onChange={v => onChange({ ipaUs: v })} mono />
           <EditField label="IPA (UK, optional)" value={entry.ipaUk} onChange={v => onChange({ ipaUk: v })} mono />
           <EditField label="Short meaning (card answer)" value={entry.meaningVi} onChange={v => onChange({ meaningVi: v })} />
           <EditField label="Definition" value={entry.definition} onChange={v => onChange({ definition: v })} wide />
           <EditField label="Example" value={entry.example} onChange={v => onChange({ example: v })} wide />
           <EditField label="Example translation" value={entry.exampleVi} onChange={v => onChange({ exampleVi: v })} wide />
+          <SynonymsField synonyms={entry.synonyms} onChange={synonyms => onChange({ synonyms })} />
           <NoteEditor entry={entry} onChange={note => onChange({ note })} />
         </div>
       )}
@@ -374,6 +482,23 @@ function EditField({
         onChange={e => onChange(e.target.value)}
       />
     </label>
+  );
+}
+
+// Keeps the raw text while typing: parsing on every key would eat the comma
+// and space the learner just typed.
+function SynonymsField({ synonyms, onChange }: { synonyms: string[]; onChange: (synonyms: string[]) => void }) {
+  const [raw, setRaw] = useState(synonyms.join(', '));
+  return (
+    <EditField
+      label="Synonyms (comma separated)"
+      value={raw}
+      onChange={v => {
+        setRaw(v);
+        onChange(cleanSynonyms(v));
+      }}
+      wide
+    />
   );
 }
 
@@ -433,4 +558,41 @@ function NoteEditor({ entry, onChange }: { entry: VocabEntry; onChange: (note: s
       )}
     </div>
   );
+}
+
+// An off-list type from the AI or the dictionary stays selectable, so
+// opening the editor never changes a value silently.
+function TypeField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const known: readonly string[] = VOCAB_POS;
+  const options = [
+    ...(value && !known.includes(value) ? [value] : []),
+    ...VOCAB_POS,
+  ].map(v => ({ value: v, label: v }));
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-[12px] font-semibold text-ink-2">Type</span>
+      <Select
+        ariaLabel="Type"
+        value={value}
+        options={options}
+        onChange={onChange}
+        placeholder="Choose a type"
+        width="100%"
+      />
+    </div>
+  );
+}
+
+// Bolds the part the learner already typed.
+function Highlight({ text, query }: { text: string; query: string }) {
+  const n = query.length;
+  if (n > 0 && text.toLowerCase().startsWith(query.toLowerCase())) {
+    return (
+      <>
+        <strong className="font-semibold text-ink">{text.slice(0, n)}</strong>
+        {text.slice(n)}
+      </>
+    );
+  }
+  return <>{text}</>;
 }

@@ -6,10 +6,14 @@
  *
  *   - Paragraphs separated by blank lines. Internal newlines inside a
  *     paragraph render as visible line breaks.
- *   - Bulleted lists: lines starting with `* ` or `- `. Indented continuation
- *     lines (e.g. translation lines like "    -> ...") attach to the previous
- *     bullet as secondary lines.
- *   - Inline bold via `**text**` (greedy, no nesting).
+ *   - Bulleted lists: lines starting with `* ` or `- `. Numbered lists: lines
+ *     starting with `1. ` or `1) `. Indented continuation lines (e.g.
+ *     translation lines like "    -> ...") attach to the previous item as
+ *     secondary lines.
+ *   - Inline bold `**text**`, italic `*text*`, both `***text***`, code
+ *     `` `text` `` (no nesting). Links `[text](url)` keep only the text.
+ *   - Lines AI models like to add: `# heading` (rendered bold), `> quote`
+ *     (marker dropped) and `---` rules (dropped). Nothing else is supported.
  *
  * The HTML renderer always escapes `<`, `>`, `&`, `"`, `'` before applying
  * markup, so user content cannot inject markup. The same shared model
@@ -21,6 +25,9 @@
 export interface InlineRun {
   text: string;
   bold: boolean;
+  /** Only set when true, so plain runs keep the `{ text, bold }` shape. */
+  italic?: boolean;
+  code?: boolean;
 }
 
 /** A pronunciation entry like { region: 'us', ipa: '/ˈanəˌlīsis/' }. */
@@ -34,10 +41,17 @@ export type ListItem = InlineRun[][];
 
 export type BackExtraBlock =
   | { type: 'paragraph'; lines: InlineRun[][] }
-  | { type: 'list'; items: ListItem[] };
+  | { type: 'list'; items: ListItem[]; ordered?: boolean };
 
-const BULLET_RE = /^[*-]\s+(.*)$/;
-const BOLD_RE = /\*\*([^*]+?)\*\*/g;
+// Group 1 is the marker, group 2 the item text.
+const BULLET_RE = /^([*-]|\d{1,3}[.)])\s+(.*)$/;
+const HEADING_RE = /^#{1,6}\s+(.*)$/;
+const RULE_RE = /^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/;
+// Groups: 1 bold+italic, 2 bold, 3 italic, 4 code, 5 link text. Italic must
+// hug its text (no space after the opening or before the closing star) so
+// "2 * 3 * 4" is not read as emphasis. Underscore emphasis is left alone on
+// purpose: snake_case and __init__ would turn into styled text.
+const INLINE_RE = /\*\*\*([^*]+?)\*\*\*|\*\*([^*]+?)\*\*|\*([^*\s](?:[^*]*[^*\s])?)\*|`([^`]+)`|\[([^\]]+)\]\([^)\s]+\)/g;
 const IPA_LINE_RE = /^\s*(?:(?:us|uk|gb|au)\s*\/[^/\s][^/]*\/\s*){1,4}$/i;
 const IPA_TOKEN_RE = /(us|uk|gb|au)\s*(\/[^/\s][^/]*\/)/gi;
 
@@ -117,7 +131,7 @@ export function splitTrailingIpaRuns(
   for (const r of runs) {
     if (used >= headLen) break;
     const take = Math.min(r.text.length, headLen - used);
-    head.push({ text: r.text.slice(0, take), bold: r.bold });
+    head.push({ ...r, text: r.text.slice(0, take) });
     used += take;
   }
   return { head, entries: split.entries };
@@ -131,13 +145,17 @@ export function lineTextFromRuns(runs: InlineRun[]): string {
 function parseInline(text: string): InlineRun[] {
   const runs: InlineRun[] = [];
   let last = 0;
-  BOLD_RE.lastIndex = 0;
+  INLINE_RE.lastIndex = 0;
   let m: RegExpExecArray | null;
-  while ((m = BOLD_RE.exec(text)) !== null) {
+  while ((m = INLINE_RE.exec(text)) !== null) {
     if (m.index > last) {
       runs.push({ text: text.slice(last, m.index), bold: false });
     }
-    runs.push({ text: m[1], bold: true });
+    if (m[1] !== undefined) runs.push({ text: m[1], bold: true, italic: true });
+    else if (m[2] !== undefined) runs.push({ text: m[2], bold: true });
+    else if (m[3] !== undefined) runs.push({ text: m[3], bold: false, italic: true });
+    else if (m[4] !== undefined) runs.push({ text: m[4], bold: false, code: true });
+    else runs.push({ text: m[5], bold: false });
     last = m.index + m[0].length;
   }
   if (last < text.length) {
@@ -149,6 +167,19 @@ function parseInline(text: string): InlineRun[] {
   return runs;
 }
 
+// Models answer in full markdown even when asked for markdown-lite, so a
+// heading becomes a bold line instead of showing a literal "##".
+function parseLine(text: string): InlineRun[] {
+  const heading = HEADING_RE.exec(text);
+  if (!heading) return parseInline(text);
+  return parseInline(heading[1].trim()).map(r => ({ ...r, bold: true }));
+}
+
+/** Plain text with the inline markers removed, for one-line labels. */
+export function stripInlineMarks(text: string): string {
+  return lineTextFromRuns(parseInline(text));
+}
+
 export function parseBackExtra(text: string): BackExtraBlock[] {
   // Some imports (AI output pasted as CSV or JSON strings) store the two
   // characters `\` + `n` instead of a real newline. Fix it at read time so
@@ -156,7 +187,9 @@ export function parseBackExtra(text: string): BackExtraBlock[] {
   const lines = text
     .replace(/\\r\\n|\\n/g, '\n')
     .replace(/\r\n/g, '\n')
-    .split('\n');
+    .split('\n')
+    // A rule becomes a blank line (paragraph break). A quote keeps its text.
+    .map(ln => (RULE_RE.test(ln) ? '' : ln.replace(/^(\s*)>\s?/, '$1')));
   const blocks: BackExtraBlock[] = [];
 
   let i = 0;
@@ -176,7 +209,7 @@ export function parseBackExtra(text: string): BackExtraBlock[] {
     if (firstBullet > 0) {
       blocks.push({
         type: 'paragraph',
-        lines: blockLines.slice(0, firstBullet).map(ln => parseInline(ln.trim())),
+        lines: blockLines.slice(0, firstBullet).map(ln => parseLine(ln.trim())),
       });
     }
     const listLines = firstBullet >= 0 ? blockLines.slice(firstBullet) : [];
@@ -188,17 +221,18 @@ export function parseBackExtra(text: string): BackExtraBlock[] {
         const trimmed = ln.trimStart();
         const bulletMatch = BULLET_RE.exec(trimmed);
         if (bulletMatch) {
-          current = [parseInline(bulletMatch[1].trim())];
+          current = [parseInline(bulletMatch[2].trim())];
           items.push(current);
         } else if (current) {
           current.push(parseInline(trimmed));
         }
       }
-      blocks.push({ type: 'list', items });
+      const firstMarker = BULLET_RE.exec(listLines[0].trimStart())?.[1] ?? '';
+      blocks.push(/\d/.test(firstMarker) ? { type: 'list', items, ordered: true } : { type: 'list', items });
     } else {
       blocks.push({
         type: 'paragraph',
-        lines: blockLines.map(ln => parseInline(ln.trim())),
+        lines: blockLines.map(ln => parseLine(ln.trim())),
       });
     }
   }
@@ -221,7 +255,9 @@ function escapeHTML(s: string): string {
 function renderInlineHTML(runs: InlineRun[]): string {
   return runs.map(r => {
     const escaped = escapeHTML(r.text);
-    return r.bold ? `<strong>${escaped}</strong>` : escaped;
+    if (r.code) return `<code>${escaped}</code>`;
+    const styled = r.italic ? `<em>${escaped}</em>` : escaped;
+    return r.bold ? `<strong>${styled}</strong>` : styled;
   }).join('');
 }
 
@@ -264,6 +300,7 @@ export function renderBackExtraHTML(text: string): string {
         .join('');
       return `<li>${main}${conts}</li>`;
     }).join('');
-    return `<ul class="scrolllearn-quiz-back-extra-ul">${items}</ul>`;
+    const tag = block.ordered ? 'ol' : 'ul';
+    return `<${tag} class="scrolllearn-quiz-back-extra-ul">${items}</${tag}>`;
   }).join('');
 }

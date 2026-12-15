@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  VOCAB_POS,
   buildBackExtra,
   buildVocabCard,
   emptyVocabEntry,
@@ -10,6 +11,8 @@ import {
 } from '@/core/dictionary';
 import { mergeAiFill, parseAiFill } from '@/features/dictionary/aiFill';
 import { lookupStatus, pickVietnameseGloss } from '@/features/dictionary/wordLookup';
+import { parseSuggestions } from '@/core/suggest';
+import { narrowStale } from '@/features/dictionary/useWordSuggestions';
 import { toggleBold, toggleBullets } from '@/features/dictionary/noteFormat';
 import { VOCAB_SETS, uniqueWords } from '@/features/dictionary/vocabSets';
 
@@ -118,11 +121,48 @@ describe('aiFill', () => {
     const e = emptyVocabEntry('territory');
     e.definition = 'Dictionary definition.';
     const merged = mergeAiFill(e, {
-      ipaUs: 'x', ipaUk: '', pos: 'noun', definition: 'AI definition.', meaningVi: 'vi', example: 'ex', exampleVi: 'exvi',
+      ipaUs: 'x', ipaUk: '', pos: 'noun', definition: 'AI definition.', meaningVi: 'vi', example: 'ex', exampleVi: 'exvi', synonyms: ['area', 'region'],
     });
     expect(merged.definition).toBe('Dictionary definition.');
     expect(merged.ipaUs).toBe('x');
     expect(merged.example).toBe('ex');
+    expect(merged.synonyms).toEqual(['area', 'region']);
+  });
+
+  it('keeps dictionary synonyms and parses AI synonyms', () => {
+    const e = emptyVocabEntry('territory');
+    e.synonyms = ['land'];
+    const fill = parseAiFill('{"synonyms":["area","territory","region","zone","extra"]}')!;
+    expect(mergeAiFill(e, fill).synonyms).toEqual(['land']);
+    // The word itself is dropped when the AI synonyms are merged in.
+    expect(mergeAiFill(emptyVocabEntry('territory'), fill).synonyms).toEqual(['area', 'region', 'zone']);
+  });
+});
+
+describe('synonyms', () => {
+  const body = [
+    {
+      word: 'anxiety',
+      meanings: [
+        {
+          partOfSpeech: 'noun',
+          definitions: [{ definition: 'Worry.', synonyms: ['unease'] }],
+          synonyms: ['worry', 'unease', 'Anxiety', 'concern'],
+        },
+        { partOfSpeech: 'verb', definitions: [{ definition: 'x' }], synonyms: ['wrongpos'] },
+      ],
+    },
+  ];
+
+  it('reads synonyms for the entry part of speech, without duplicates or the word', () => {
+    const e = vocabEntryFromDictionary(parseDictionaryResponse(body)!, 'anxiety');
+    expect(e.pos).toBe('noun');
+    expect(e.synonyms).toEqual(['worry', 'unease', 'concern']);
+  });
+
+  it('writes a Synonyms line in backExtra', () => {
+    const e = vocabEntryFromDictionary(parseDictionaryResponse(body)!, 'anxiety');
+    expect(buildBackExtra(e)).toContain('\n\nSynonyms: worry, unease, concern.');
   });
 });
 
@@ -182,5 +222,60 @@ describe('notes', () => {
     expect(toggleBullets('one\ntwo', 0, 7).text).toBe('* one\n* two');
     expect(toggleBullets('* one\n* two', 0, 11).text).toBe('one\ntwo');
     expect(toggleBullets('x\n* y', 0, 5).text).toBe('* x\n* y');
+  });
+});
+
+describe('suggestions and phrases', () => {
+  it('parses suggestions, dedupes and drops the query', () => {
+    const data = [
+      { word: 'time', score: 9 },
+      { word: 'timely', score: 8 },
+      { word: 'Timely', score: 7 },
+      { word: 'in a timely manner', score: 6 },
+      { word: 5 },
+      null,
+      { word: '  ' },
+    ];
+    expect(parseSuggestions(data, 'Time')).toEqual(['timely', 'in a timely manner']);
+    expect(parseSuggestions({ nope: 1 })).toEqual([]);
+  });
+
+  it('lists words that start with the query first', () => {
+    const data = [{ word: 'bin' }, { word: 'indifferent' }, { word: 'tin' }, { word: 'insidious' }];
+    expect(parseSuggestions(data, 'in')).toEqual(['indifferent', 'insidious', 'bin', 'tin']);
+  });
+
+  it('drops spelling guesses when the query is a phrase', () => {
+    const data = [{ word: 'is the end' }, { word: 'in the end of days' }, { word: 'in the endgame' }];
+    expect(parseSuggestions(data, 'in the end')).toEqual(['in the end of days', 'in the endgame']);
+  });
+
+  it('keeps matching stale suggestions while the next fetch runs', () => {
+    expect(narrowStale(['in the raw', 'in the ear', 'in the wind'], 'in the e')).toEqual(['in the ear']);
+    expect(narrowStale(['in the raw'], 'in the x')).toEqual(['in the raw']);
+  });
+
+  it('caps suggestions at eight', () => {
+    const data = Array.from({ length: 20 }, (_, i) => ({ word: `w${i}` }));
+    expect(parseSuggestions(data)).toHaveLength(8);
+  });
+
+  it('has the EngDaily type list', () => {
+    for (const t of ['noun', 'verb', 'adjective', 'adverb', 'phrasal verb', 'phrase', 'idiom', 'preposition', 'other']) {
+      expect(VOCAB_POS).toContain(t);
+    }
+  });
+
+  it('builds a complete phrase card from an AI-filled entry', () => {
+    const e = emptyVocabEntry('in a timely manner');
+    e.pos = 'phrase';
+    e.ipaUs = 'ɪn ə ˈtaɪmli ˈmænər';
+    e.definition = 'Punctually; without delay.';
+    e.example = 'Sheila always responds to emails in a timely manner.';
+    expect(lookupStatus(e)).toBe('ok');
+    const card = buildVocabCard(e);
+    expect(card.front).toBe('in a timely manner');
+    expect(card.backExtra).toContain('**in a timely manner** (phrase)');
+    expect(card.backExtra).toContain('us /ɪn ə ˈtaɪmli ˈmænər/');
   });
 });

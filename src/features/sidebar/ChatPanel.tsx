@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { NO_API_KEY_ERROR, runGeminiJob } from '@/core/gemini/router';
 import { renderBackExtraHTML } from '@/core/markdown';
 import { send } from '@/platform/bus';
-import { Button, Eyebrow } from '@/ui';
+import { Button, Eyebrow, ProgressStatus } from '@/ui';
 import { buildChatPrompt, chatHistory, type ChatTurn } from './chat';
 
 const CHAT_CONTEXT_KEY = 'chat:sidebar';
@@ -12,7 +12,7 @@ const CHAT_CONTEXT_KEY = 'chat:sidebar';
 function ModelText({ text }: { text: string }) {
   return (
     <div
-      className="text-[15px] leading-[1.55] text-ink-2 [&_.scrolllearn-quiz-back-extra-p+*]:mt-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ul+*]:mt-2 [&_li+li]:mt-1 [&_.scrolllearn-quiz-back-extra-cont]:text-muted"
+      className="text-[15px] leading-[1.55] text-ink-2 [&_.scrolllearn-quiz-back-extra-p+*]:mt-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_ul+*]:mt-2 [&_ol+*]:mt-2 [&_code]:rounded [&_code]:bg-chip [&_code]:px-1 [&_code]:font-mono [&_code]:text-[0.9em] [&_li+li]:mt-1 [&_.scrolllearn-quiz-back-extra-cont]:text-muted"
       dangerouslySetInnerHTML={{ __html: renderBackExtraHTML(text) }}
     />
   );
@@ -126,7 +126,7 @@ export default function ChatPanel({ onOpenSettings }: { onOpenSettings: () => vo
               {pending}
             </div>
             <div className="self-start">
-              {streaming ? <ModelText text={streaming} /> : <Eyebrow className="animate-pulse">Thinking...</Eyebrow>}
+              {streaming ? <ModelText text={streaming} /> : <ProgressStatus variant="inline" label="Thinking" dots className="w-56" />}
             </div>
           </>
         )}

@@ -1,13 +1,13 @@
-// Holds back the "A new version is available" toast while a reload would
-// lose work. Screens call setUpdateBlocker with their own key:
+// Disables the Reload button of the "A new version is available" banner
+// while a reload would lose work. Screens call setUpdateBlocker with their own key:
 //
 //   setUpdateBlocker('study-session', true);   // session started
 //   setUpdateBlocker('study-session', false);  // session ended or unmounted
 //   setUpdateBlocker('notebook-unsaved', hasPendingSave);
 //
-// The toast shows only while no key is active, and hides again when a key
-// turns on. Always clear the key in the effect cleanup, or the toast stays
-// hidden until the next app start.
+// The button works only while no key is active. The banner stays visible
+// either way. Always clear the key in the effect cleanup, or the button stays
+// disabled until the next app start.
 
 type Listener = (blocked: boolean) => void;
 

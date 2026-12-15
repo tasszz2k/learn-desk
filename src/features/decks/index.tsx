@@ -333,7 +333,7 @@ export default function DecksScreen({ route }: DecksScreenProps) {
                               setPreviewIndex(idx);
                             }
                           }}
-                          className="cursor-pointer border-t border-chip outline-none hover:bg-paper focus-visible:bg-paper"
+                          className="cursor-pointer border-t border-chip outline-none select-none [-webkit-touch-callout:none] hover:bg-paper focus-visible:bg-paper"
                         >
                           <td className="truncate px-2 py-3.5 font-serif text-[16px] text-ink">{frontPreview(card)}</td>
                           <td className="px-2 py-3.5">

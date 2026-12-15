@@ -95,7 +95,7 @@ Feature-local data (PDF library, annotations, OCR cache) does not need a router 
 - ScrollLearn names (`surface-*`, `primary-*`, `accent-*`, `ink-3`, `ink-4`, `clay-deep`, `paper-2`, `rule-2`, `rose`) map to the same values. Ported markup renders close to the design. New code uses the design names.
 - `src/styles/legacy.css` keeps the extension classes (`.btn`, `.pill`, `.eyebrow`, `.input-editorial`, `.card-soft`, `.dtable`). Prefer `src/ui` in new code.
 - `src/styles/notebook.css` holds the notebook editor and preview styles. The notebooks feature owns it.
-- Primitives in `src/ui` (import from `@/ui`): `Button` (filled, outline, danger, ghost; md 44, lg 48, xl 56), `IconButton` (44 round), `PillNav`, `Segmented` (pill or tabs), `Chip`, `FilterChip`, `Card`, `Eyebrow`, `Switch` (52x32), `ToastProvider` and `useToast`, `Modal`, `Popover`, `Menu`, `ConfirmProvider` and `useConfirm`, `ConfirmDialog`, `Select`, `DeckDropdown`, `cx`, and the shell icons.
+- Primitives in `src/ui` (import from `@/ui`): `Button` (filled, outline, danger, ghost; md 44, lg 48, xl 56), `IconButton` (44 round), `PillNav`, `Segmented` (pill or tabs), `Chip`, `FilterChip`, `Card`, `Eyebrow`, `Switch` (52x32), `ProgressStatus` and `Spinner` (animated status for every long action: AI writing, lookups, OCR; styles in `src/styles/progress.css`, stops under reduced motion), `ToastProvider` and `useToast`, `Modal`, `Popover`, `Menu`, `ConfirmProvider` and `useConfirm`, `ConfirmDialog`, `Select`, `DeckDropdown`, `cx`, and the shell icons.
 - Fonts are self-hosted. Never load a font or script from a CDN: the app must work offline.
 
 ## Layout rules

@@ -8,7 +8,7 @@ import { send } from '@/platform/bus';
 import { subscribe } from '@/platform/kvEvents';
 import { pickFile } from '@/platform/files';
 import { go } from '@/platform/nav';
-import { Button, Card, Chip, Eyebrow, Segmented, Select, cx } from '@/ui';
+import { Button, Card, Chip, Eyebrow, ProgressStatus, Segmented, Select, cx } from '@/ui';
 import { fieldClass } from '@/features/decks/formStyles';
 import RenderBackExtra from '@/features/study/RenderBackExtra';
 import { KIND_SHORT_LABEL, KIND_TONE } from '@/features/study/utils';
@@ -275,13 +275,13 @@ export default function ImportScreen(_props: ImportScreenProps) {
         <PromptGenerator enableAi aiBusy={ai.kind === 'running'} onSendToAi={job => void sendToGemini(job)} />
 
         {ai.kind === 'running' && (
-          <div role="status" className="flex items-center gap-3 rounded-card bg-clay-tint px-[18px] py-3.5 text-[14px] text-clay-dark">
-            <span className="size-2 animate-pulse rounded-full bg-clay" aria-hidden="true" />
-            {ai.batches > 1 && <span className="font-mono text-[12px]">batch {ai.batch} of {ai.batches}</span>}
-            {ai.stage}
-            {ai.max > 0 && <span className="font-mono text-[12px]">attempt {ai.attempt} of {ai.max}</span>}
-            {ai.chars > 0 && <span className="font-mono text-[12px]">{numberFmt(ai.chars)} characters</span>}
-          </div>
+          <ProgressStatus
+            label={ai.stage}
+            dots
+            step={{ current: ai.batch, total: ai.batches }}
+            count={{ value: ai.chars, unit: 'characters' }}
+            detail={ai.max > 0 ? `Attempt ${ai.attempt} of ${ai.max}` : undefined}
+          />
         )}
         {ai.kind === 'error' && (
           <div role="alert" className="flex flex-wrap items-center gap-3 rounded-card bg-danger-tint px-[18px] py-3.5 text-[14px] text-danger">

@@ -13,9 +13,13 @@ interface RenderBackExtraProps {
 
 function renderInline(runs: InlineRun[], keyPrefix: string) {
   return runs.map((r, i) =>
-    r.bold
-      ? <strong key={`${keyPrefix}-${i}`} className="font-semibold text-ink">{r.text}</strong>
-      : <span key={`${keyPrefix}-${i}`}>{r.text}</span>,
+    r.code
+      ? <code key={`${keyPrefix}-${i}`} className="rounded bg-chip px-1 font-mono text-[0.9em] text-ink">{r.text}</code>
+      : r.bold
+        ? <strong key={`${keyPrefix}-${i}`} className={cx('font-semibold text-ink', r.italic && 'italic')}>{r.text}</strong>
+        : r.italic
+          ? <em key={`${keyPrefix}-${i}`}>{r.text}</em>
+          : <span key={`${keyPrefix}-${i}`}>{r.text}</span>,
   );
 }
 
@@ -64,8 +68,9 @@ export default function RenderBackExtra({ text, compact = false }: RenderBackExt
             </div>
           );
         }
+        const List = block.ordered ? 'ol' : 'ul';
         return (
-          <ul key={`ul-${bi}`} className="my-1 list-disc pl-5">
+          <List key={`ul-${bi}`} className={cx('my-1 pl-5', block.ordered ? 'list-decimal' : 'list-disc')}>
             {block.items.map((item, ii) => (
               <li key={`ul-${bi}-i-${ii}`} className="mb-1">
                 <span>{renderInline(item[0] || [], `ul-${bi}-i-${ii}-m`)}</span>
@@ -76,7 +81,7 @@ export default function RenderBackExtra({ text, compact = false }: RenderBackExt
                 ))}
               </li>
             ))}
-          </ul>
+          </List>
         );
       })}
     </div>

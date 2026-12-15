@@ -84,4 +84,4 @@ docs/         Build plan and iPad design mockups
 
 Every push to `main` runs lint, tests and build, then deploys to GitHub Pages (`.github/workflows/deploy.yml`). Pull requests run the same checks (`.github/workflows/ci.yml`).
 
-A new deploy replaces only the app files. Data on your device stays. The app shows "A new version is available" when an update is ready.
+A new deploy replaces only the app files. Data on your device stays. The app shows a permanent "A new version is available" banner when an update is ready. The banner has no dismiss button. The app checks for a new version at launch, every 15 minutes while open, and when it resumes, gains focus or comes back online.

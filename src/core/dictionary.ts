@@ -18,6 +18,8 @@ export interface DictionaryResult {
   // First IPA found, used when the source does not tag a region.
   ipa?: string;
   senses: DictionarySenseEntry[];
+  // Grouped by part of speech so a noun entry never gets verb synonyms.
+  synonymGroups: Array<{ pos: string; words: string[] }>;
 }
 
 // One word, fully filled and ready to preview or turn into a card. Every text
@@ -31,14 +33,30 @@ export interface VocabEntry {
   example: string;
   meaningVi: string;
   exampleVi: string;
+  // Words with a close meaning, shown as "Synonyms:" in the reveal panel.
+  synonyms: string[];
   // The learner's own notes (markdown-lite), added at the end of backExtra.
   note: string;
   // Extra senses shown under "More meanings" in the reveal panel.
   more: DictionarySenseEntry[];
 }
 
+// The type picker list, same as EngDaily's "Type" field.
+export const VOCAB_POS = [
+  'noun',
+  'verb',
+  'adjective',
+  'adverb',
+  'phrasal verb',
+  'phrase',
+  'idiom',
+  'preposition',
+  'other',
+] as const;
+
 const ENDPOINT = 'https://api.dictionaryapi.dev/api/v2/entries/en/';
 const MAX_MORE = 3;
+export const MAX_SYNONYMS = 4;
 const MAX_GLOSS_WORDS = 8;
 
 function str(v: unknown): string {
@@ -48,6 +66,23 @@ function str(v: unknown): string {
 // "/ˈterətɔːri/" and "ˈterətɔːri" both become "ˈterətɔːri".
 export function stripSlashes(ipa: string): string {
   return ipa.trim().replace(/^\/+|\/+$/g, '').trim();
+}
+
+// "a, b ; c" and ["a","b"] both become a clean, de-duplicated list. The word
+// itself is dropped, because "anxiety" is not a synonym of "anxiety".
+export function cleanSynonyms(values: unknown, word = ''): string[] {
+  const list = Array.isArray(values) ? values : typeof values === 'string' ? values.split(/[,;]/) : [];
+  const seen = new Set<string>([word.trim().toLowerCase()]);
+  const out: string[] = [];
+  for (const v of list) {
+    const t = str(v);
+    const key = t.toLowerCase();
+    if (!t || seen.has(key)) continue;
+    seen.add(key);
+    out.push(t);
+    if (out.length >= MAX_SYNONYMS) break;
+  }
+  return out;
 }
 
 export function formatIpa(ipa: string): string {
@@ -65,6 +100,7 @@ export function parseDictionaryResponse(data: unknown): DictionaryResult | null 
   let ipaUs: string | undefined;
   let ipaUk: string | undefined;
   const senses: DictionarySenseEntry[] = [];
+  const synonymGroups: Array<{ pos: string; words: string[] }> = [];
 
   for (const raw of data) {
     if (!raw || typeof raw !== 'object') continue;
@@ -93,6 +129,14 @@ export function parseDictionaryResponse(data: unknown): DictionaryResult | null 
         if (!m || typeof m !== 'object') continue;
         const meaning = m as Record<string, unknown>;
         const pos = str(meaning.partOfSpeech);
+        const words: string[] = Array.isArray(meaning.synonyms) ? [...meaning.synonyms] : [];
+        if (Array.isArray(meaning.definitions)) {
+          for (const d of meaning.definitions) {
+            const syn = (d as Record<string, unknown> | null)?.synonyms;
+            if (Array.isArray(syn)) words.push(...syn);
+          }
+        }
+        if (words.length) synonymGroups.push({ pos, words: cleanSynonyms(words, str(entry.word)) });
         if (!Array.isArray(meaning.definitions)) continue;
         for (const d of meaning.definitions) {
           if (!d || typeof d !== 'object') continue;
@@ -107,7 +151,7 @@ export function parseDictionaryResponse(data: unknown): DictionaryResult | null 
   }
 
   if (!word && senses.length === 0 && !ipa) return null;
-  return { word, ipa, ipaUs, ipaUk, senses };
+  return { word, ipa, ipaUs, ipaUk, senses, synonymGroups };
 }
 
 async function fetchOnce(word: string): Promise<DictionaryResult | null> {
@@ -144,6 +188,7 @@ export function emptyVocabEntry(word: string): VocabEntry {
     example: '',
     meaningVi: '',
     exampleVi: '',
+    synonyms: [],
     note: '',
     more: [],
   };
@@ -164,6 +209,11 @@ export function vocabEntryFromDictionary(result: DictionaryResult, fallbackWord:
     entry.definition = primary.definition;
     entry.example = primary.example ?? '';
   }
+  // Same part of speech first; a different one only when nothing else exists
+  // and the word has a single type.
+  const groups = result.synonymGroups.filter(g => g.words.length > 0);
+  const group = groups.find(g => g.pos === entry.pos) ?? (entry.pos ? undefined : groups[0]);
+  entry.synonyms = group ? cleanSynonyms(group.words, entry.word) : [];
   entry.more = result.senses.filter(s => s !== primary).slice(0, MAX_MORE);
   return entry;
 }
@@ -207,6 +257,8 @@ export function buildBackExtra(entry: VocabEntry): string {
     lines.push('', 'Example:', `* ${entry.example}`);
     if (entry.exampleVi) lines.push(`    -> ${entry.exampleVi}`);
   }
+
+  if (entry.synonyms.length) lines.push('', `Synonyms: ${entry.synonyms.join(', ')}.`);
 
   if (entry.more.length) {
     lines.push('', 'More meanings:');

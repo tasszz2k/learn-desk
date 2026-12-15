@@ -3,7 +3,7 @@
 // with no API key, or on any failure, callers get null and keep what they had.
 
 import { runGeminiJob } from '@/core/gemini/router';
-import { stripSlashes, type VocabEntry } from '@/core/dictionary';
+import { VOCAB_POS, cleanSynonyms, stripSlashes, type VocabEntry } from '@/core/dictionary';
 
 export interface AiFill {
   ipaUs: string;
@@ -13,6 +13,7 @@ export interface AiFill {
   meaningVi: string;
   example: string;
   exampleVi: string;
+  synonyms: string[];
 }
 
 export function buildFillPrompt(word: string, known: Partial<VocabEntry> = {}): string {
@@ -24,13 +25,14 @@ export function buildFillPrompt(word: string, known: Partial<VocabEntry> = {}): 
 
 Reply with ONE JSON object and nothing else (no code fences, no commentary). Use exactly these keys:
 {
-  "ipaUs": "US IPA without slashes, e.g. ˈterətɔːri (empty string for a multi-word phrase if unsure)",
+  "ipaUs": "US IPA without slashes, e.g. ˈterətɔːri (for a phrase, the IPA of the whole phrase)",
   "ipaUk": "UK IPA without slashes (empty string if same as US)",
-  "pos": "noun | verb | adjective | adverb | phrase | ...",
+  "pos": "exactly one of: ${VOCAB_POS.join(' | ')}",
   "definition": "one short, clear English definition",
   "meaningVi": "short Vietnamese meaning, 1 to 5 words, with proper diacritics",
   "example": "one natural English example sentence using the word",
-  "exampleVi": "Vietnamese translation of the example, with proper diacritics"
+  "exampleVi": "Vietnamese translation of the example, with proper diacritics",
+  "synonyms": ["2 to 4 real English synonyms or near-synonyms of this exact sense, most common first, never the word itself"]
 }
 Use real IPA characters. The output must be valid JSON with double quotes.`;
 }
@@ -61,6 +63,7 @@ export function parseAiFill(raw: string): AiFill | null {
     meaningVi: field(obj, 'meaningVi'),
     example: field(obj, 'example'),
     exampleVi: field(obj, 'exampleVi'),
+    synonyms: cleanSynonyms(obj.synonyms, field(obj, 'word')),
   };
 }
 
@@ -75,6 +78,7 @@ export function mergeAiFill(entry: VocabEntry, fill: AiFill): VocabEntry {
     example: entry.example || fill.example,
     meaningVi: entry.meaningVi || fill.meaningVi,
     exampleVi: entry.exampleVi || fill.exampleVi,
+    synonyms: entry.synonyms.length ? entry.synonyms : cleanSynonyms(fill.synonyms, entry.word),
   };
 }
 

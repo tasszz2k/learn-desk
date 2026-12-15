@@ -9,7 +9,7 @@ import {
   type DictionaryResult,
   type VocabEntry,
 } from '@/core/dictionary';
-import { translate, translateWithDictionary, type DictionarySense } from '@/core/translate';
+import { isSingleWord, translate, translateWithDictionary, type DictionarySense } from '@/core/translate';
 import { aiFillWord, mergeAiFill } from './aiFill';
 
 export type LookupStatus = 'ok' | 'partial' | 'empty';
@@ -56,17 +56,20 @@ export async function lookupWord(rawWord: string, options: LookupOptions = {}): 
   if (!word) return { entry: emptyVocabEntry(''), status: 'empty' };
   const useAi = options.ai ?? true;
 
+  // The dictionary has no phrase entries, so a phrase would only 404.
+  const phrase = !isSingleWord(word);
   const [dict, tr] = await Promise.all([
-    safe<DictionaryResult | null>(() => fetchDictionary(word)),
+    phrase ? Promise.resolve(null) : safe<DictionaryResult | null>(() => fetchDictionary(word)),
     safe(() => translateWithDictionary(word, 'en', 'vi')),
   ]);
 
   let entry = dict ? vocabEntryFromDictionary(dict, word) : emptyVocabEntry(word);
+  if (phrase) entry.pos = 'phrase';
   if (tr) entry.meaningVi = pickVietnameseGloss(entry.pos, tr.translation, tr.senses);
   // A gloss equal to the input means the translator did not know the word.
   if (entry.meaningVi.toLowerCase() === word.toLowerCase()) entry.meaningVi = '';
 
-  const gaps = !entry.ipaUs || !entry.definition || !entry.example || !entry.meaningVi;
+  const gaps = !entry.ipaUs || !entry.definition || !entry.example || !entry.meaningVi || entry.synonyms.length === 0;
   if (useAi && gaps) {
     const fill = await aiFillWord(word, entry);
     if (fill) entry = mergeAiFill(entry, fill);

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Notebook } from '@/core/types';
 import { NO_API_KEY_ERROR } from '@/core/gemini/router';
 import { go } from '@/platform/nav';
-import { Button, CloseIcon, Eyebrow, IconButton, cx, useToast } from '@/ui';
+import { Button, CloseIcon, Eyebrow, IconButton, ProgressStatus, cx, useToast } from '@/ui';
 import NotebookPreview from './NotebookPreview';
 import { CopyIcon } from './icons';
 import { buildNotebookAskPrompt, buildNotebookQuizJob, buildNotebookSummarizePrompt } from './notebookPrompts';
@@ -133,13 +133,21 @@ export default function NotebookAiPanel({ notebook, body, onInsertText, onClose 
               )}
             </div>
           ) : showQuiz ? (
-            <p className="m-0">
-              {quiz.state.kind === 'running'
-                ? `Writing cards from this note${quiz.state.batches > 1 ? ` (batch ${quiz.state.batch} of ${quiz.state.batches})` : ''}${quiz.state.liveCount > 0 ? `: ${quiz.state.liveCount} so far` : '...'}`
-                : quiz.state.kind === 'success'
+            quiz.state.kind === 'running' ? (
+              <ProgressStatus
+                variant="inline"
+                label="Writing cards from this note"
+                dots={quiz.state.liveCount === 0}
+                step={{ current: quiz.state.batch, total: quiz.state.batches }}
+                count={{ value: quiz.state.liveCount, unit: 'cards so far' }}
+              />
+            ) : (
+              <p className="m-0">
+                {quiz.state.kind === 'success'
                   ? `${quiz.state.count} cards are ready. Opening Import so you can check them.${quiz.state.note ? ` ${quiz.state.note}` : ''}`
                   : 'Turn this note into flashcards. You review them on the Import screen before they are saved.'}
-            </p>
+              </p>
+            )
           ) : mine ? (
             <>
               {mine.history.length > 0 && (
@@ -153,7 +161,8 @@ export default function NotebookAiPanel({ notebook, body, onInsertText, onClose 
                 </div>
               )}
               {mine.label === 'answer' && <div className="mb-1 font-medium text-ink">{mine.question}</div>}
-              {resultText ? <AiText text={resultText} /> : <p className="m-0 text-muted">Thinking...</p>}
+              {resultText ? <AiText text={resultText} /> : <ProgressStatus variant="inline" label="Thinking" dots />}
+              {mine.kind === 'running' && resultText && <ProgressStatus variant="inline" label="Writing" dots className="mt-3" />}
             </>
           ) : (
             <p className="m-0 text-muted">Summarize this note, ask a question about it, or turn it into quiz cards.</p>

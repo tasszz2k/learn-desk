@@ -33,7 +33,7 @@ Field rules:
 - kind: text | mcq-single | mcq-multi | cloze.
 - front: question text shown to the learner. For cloze, embed the answer in {{double-braces}}, e.g. "I {{have}} already discussed this."
 - back: answer text. For text cards keep it 1-5 words. For multiple accepted answers separate with || (double pipe). For MCQ it may be omitted (derived from options[correct]). Required for text and cloze.
-- backExtra: REQUIRED on every card that teaches a real learnable item (vocabulary, idiom, grammar point, concept). Rich, learner-facing reveal-only content shown AFTER answering - this is the primary teaching surface, so make it dense and useful (headword + part of speech, meaning, at least one natural example with its translation under the bullet, plus word family / collocations / register / contrast as relevant). When several cards target the same item (text + cloze + mcq-single), each one MUST carry a DIFFERENT backExtra that teaches the item from a different angle (text -> definition + family; cloze -> syntax + collocations; mcq-single -> contrast vs the distractors). Do NOT copy the same body across cluster mates, and do NOT leave any card without it. Omit it ONLY for pure-recall drills with no context worth teaching. Markdown-lite is supported: blank line = paragraph break, "* " starts a bulleted list, indented lines under a bullet attach as continuation lines, **word** is bold. Use \\n for newlines inside the JSON string.
+- backExtra: REQUIRED on every card that teaches a real learnable item (vocabulary, idiom, grammar point, concept). Rich, learner-facing reveal-only content shown AFTER answering - this is the primary teaching surface, so make it dense and useful (headword + part of speech, meaning, at least one natural example with its translation under the bullet, plus word family / collocations / register / contrast as relevant; for vocabulary ALWAYS a "Synonyms:" block with 2-4 synonyms and a nuance note each). When several cards target the same item (text + cloze + mcq-single), each one MUST carry a DIFFERENT backExtra that teaches the item from a different angle (text -> definition + family; cloze -> syntax + collocations; mcq-single -> contrast vs the distractors). Do NOT copy the same body across cluster mates, and do NOT leave any card without it. Omit it ONLY for pure-recall drills with no context worth teaching. Markdown-lite is supported: blank line = paragraph break, "* " starts a bulleted list, indented lines under a bullet attach as continuation lines, **word** is bold. Use \\n for newlines inside the JSON string.
 - options: MCQ only. REQUIRED on every mcq-single and mcq-multi card (a card without it cannot be imported). An array of exactly 4 strings. Never put the options inside front or back. Omit for non-MCQ.
 - correct: MCQ only. 0-based number (mcq-single) or array of 0-based numbers (mcq-multi). It must point at an existing option.
 - tags: optional array of short topical tags, e.g. ["transition","academic"].
@@ -64,6 +64,7 @@ PER-KIND backExtra ANGLES (use as a starting point, mix and adapt):
 QUALITY BAR (every backExtra must be genuinely useful):
 - Lead with the headword and its part of speech, e.g. "**inequality** (noun)".
 - VOCABULARY items: on the line directly under the headword, include IPA pronunciation prefixed with region tags. Use the exact format "us /IPA/   uk /IPA/" (US first, two spaces, UK second). If only one variant is in the source you are working with, just emit "us /IPA/". Use proper IPA characters (ə, æ, ɪ, ʃ, ŋ, ˈ, etc.) - not ASCII approximations. Skip this for grammar points, idioms, concepts, and other non-vocabulary kinds where pronunciation is not the unit of learning. (For multi-word vocabulary like "pedagogical paradigm", give the IPA of the head word; for phrasal verbs like "break down", IPA is optional.)
+- VOCABULARY items: ALWAYS include a "Synonyms:" block (hard rule, on EVERY vocab card of every kind: text, cloze, mcq-single, mcq-multi). List 2-4 real synonyms or near-synonyms as bullets, each with a short nuance note (register, strength, or typical context) and a brief Vietnamese gloss. Pick synonyms the learner can actually use at their CEFR level. When the word has several senses, give synonyms per sense. Only if the item truly has no synonym (a proper noun, a technical term with one name), write "Synonyms: none common" plus the closest related word. Never skip the block. Cluster mates should show DIFFERENT synonyms or a different nuance angle where the word has more than 2 synonyms (text -> general synonyms; cloze -> synonyms that fit the same sentence frame, and ones that do NOT; mcq-single -> synonyms vs the distractors).
 - Always include: a clear meaning (in English; add a brief Vietnamese gloss with diacritics when useful), at least ONE natural example sentence, and the example sentence's Vietnamese translation on a continuation line under the bullet.
 - Add when applicable: word family / derived forms (verb/adjective/adverb), common collocations, register / formality note, a contrast with one near-synonym from the same cluster (this is high-leverage for B1+ learners).
 - Drop generic dictionary fluff. Every line must answer "why does the learner need this?" If a section adds nothing for THIS item, omit it.
@@ -86,6 +87,10 @@ EXAMPLE SHAPES (mix freely per item; do NOT force every card into a vocab templa
   * wire (noun / verb): dây điện; lắp dây điện
   * wireless (adj): không dây
   * rewire (verb): lắp lại hệ thống dây điện
+
+  Synonyms:
+  * cabling: the cables in a system, more technical. -> hệ thống cáp.
+  * electrical system: neutral, everyday phrase. -> hệ thống điện.
 
   Examples:
   * The house has old wiring.
@@ -143,7 +148,7 @@ const CLUSTER_EXAMPLE = JSON.stringify(
       front: 'sự bất bình đẳng',
       back: 'inequality',
       backExtra:
-        '**inequality** (noun)\nus /ˌɪn.ɪˈkwɑː.lə.t̬i/   uk /ˌɪn.ɪˈkwɒl.ə.ti/\n\nMeaning: an unfair difference between groups of people, especially in society. Vietnamese: sự bất bình đẳng.\n\nWord family:\n* equal (adj): bằng nhau, công bằng\n* equality (noun): sự bình đẳng\n* unequal (adj): không công bằng\n\nExample:\n* Income inequality has risen sharply.\n    -> Sự bất bình đẳng thu nhập đã tăng mạnh.',
+        '**inequality** (noun)\nus /ˌɪn.ɪˈkwɑː.lə.t̬i/   uk /ˌɪn.ɪˈkwɒl.ə.ti/\n\nMeaning: an unfair difference between groups of people, especially in society. Vietnamese: sự bất bình đẳng.\n\nWord family:\n* equal (adj): bằng nhau, công bằng\n* equality (noun): sự bình đẳng\n* unequal (adj): không công bằng\n\nSynonyms:\n* disparity: a noticeable gap, more formal. -> sự chênh lệch.\n* imbalance: things not evenly shared. -> sự mất cân bằng.\n\nExample:\n* Income inequality has risen sharply.\n    -> Sự bất bình đẳng thu nhập đã tăng mạnh.',
       tags: ['academic', 'sociology'],
     },
     {
@@ -152,7 +157,7 @@ const CLUSTER_EXAMPLE = JSON.stringify(
       front: 'The report highlights growing {{inequality}} in education.',
       back: 'inequality',
       backExtra:
-        '**inequality** - sentence patterns\n\nCommon collocations:\n* income / wealth / gender / racial inequality\n* growing / rising / widening inequality\n* tackle / address / reduce inequality\n\nRegister: academic, journalistic.\n\nExample:\n* Tackling gender inequality requires policy reform.\n    -> Giải quyết bất bình đẳng giới đòi hỏi cải cách chính sách.',
+        '**inequality** - sentence patterns\n\nCommon collocations:\n* income / wealth / gender / racial inequality\n* growing / rising / widening inequality\n* tackle / address / reduce inequality\n\nRegister: academic, journalistic.\n\nSynonyms that fit the same frame (growing ___ in education):\n* disparity: growing disparity in education works, slightly more formal. -> chênh lệch.\n* injustice: does NOT fit here; it stresses moral wrong, not a measurable gap. -> sự bất công.\n\nExample:\n* Tackling gender inequality requires policy reform.\n    -> Giải quyết bất bình đẳng giới đòi hỏi cải cách chính sách.',
       tags: ['academic', 'sociology'],
     },
     {
@@ -162,7 +167,7 @@ const CLUSTER_EXAMPLE = JSON.stringify(
       options: ['inequality', 'paradigm', 'pedagogical', 'opinion'],
       correct: 0,
       backExtra:
-        "**inequality** vs the distractors\n\n* inequality: unfair social/economic difference. -> sự bất bình đẳng.\n* paradigm: a model or framework, NOT about fairness. -> mô hình, hình mẫu.\n* pedagogical: relating to teaching. -> thuộc về sư phạm.\n* opinion: a personal view, NOT about distribution. -> ý kiến, quan điểm.\n\nCommon confusion: 'inequality' is about SOCIAL/ECONOMIC distribution, not personal disagreement.",
+        "**inequality** vs the distractors\n\n* inequality: unfair social/economic difference. -> sự bất bình đẳng.\n* paradigm: a model or framework, NOT about fairness. -> mô hình, hình mẫu.\n* pedagogical: relating to teaching. -> thuộc về sư phạm.\n* opinion: a personal view, NOT about distribution. -> ý kiến, quan điểm.\n\nSynonyms of the correct answer:\n* disparity: a gap between groups, often used with data. -> sự chênh lệch.\n* imbalance: uneven share of something. -> sự mất cân bằng.\n\nCommon confusion: 'inequality' is about SOCIAL/ECONOMIC distribution, not personal disagreement.",
       tags: ['academic', 'sociology'],
     },
   ],
@@ -202,10 +207,12 @@ Make backExtra meaningful and dense: lead with the headword in **bold** plus par
 
 For VOCABULARY items specifically, add a pronunciation line directly under the headword/POS line in the format "us /IPA/   uk /IPA/" (use proper IPA characters: ə, æ, ɪ, ʃ, ŋ, ˈ, etc., not ASCII). Skip the IPA line for grammar points, idioms, and concepts where pronunciation is not the unit of learning.
 
+For VOCABULARY items, ALWAYS add a "Synonyms:" block in backExtra on every card of every kind (text, cloze, mcq-single, mcq-multi): 2-4 bullets, each a real synonym or near-synonym with a short nuance note (register, strength, context) and a brief Vietnamese gloss. If there is truly no synonym, write "Synonyms: none common" and name the closest related word. Never omit it for vocabulary.
+
 Markdown-lite: blank line = paragraph break, "* " = bulleted list, indented lines under a bullet = continuation lines (use for the "-> translation" line under each example), **word** = bold.
 
 VERIFICATION CHECKLIST (run before emitting the final output)
-Scan every row. If any learnable-item card (including mcq-single, mcq-multi, and cloze rows) has an empty backExtra, fix it now. If two rows in the same cluster share the same backExtra body, rewrite one. For vocab items, confirm the IPA pronunciation line is present right under the headword. Confirm every backExtra reads as a coherent finished passage - no sentence cut off mid-clause, no paragraph collides with the next ("...independent and  (adverb)" is a FAILURE). Only then emit the data.`;
+Scan every row. If any learnable-item card (including mcq-single, mcq-multi, and cloze rows) has an empty backExtra, fix it now. If two rows in the same cluster share the same backExtra body, rewrite one. For vocab items, confirm the IPA pronunciation line is present right under the headword AND a "Synonyms:" block is present. Confirm every backExtra reads as a coherent finished passage - no sentence cut off mid-clause, no paragraph collides with the next ("...independent and  (adverb)" is a FAILURE). Only then emit the data.`;
 
 export function buildGeneralPrompt(
   userContent: string,
@@ -328,6 +335,7 @@ After writing all cards, scan EACH row and confirm:
 2. Each cluster (cards sharing the same target item) has DIFFERENT backExtra bodies covering different angles. If two rows share the same body, rewrite one.
 3. Headword + part of speech in **bold** appears at the top of each backExtra. Vietnamese keeps proper diacritics. Example sentences have a translation continuation line under the bullet.
 4. For VOCABULARY items, the IPA pronunciation line ("us /IPA/   uk /IPA/" with real IPA characters) appears directly under the headword line. Grammar / idiom / concept cards skip this. If a vocab card is missing IPA, add it now.
+4b. For VOCABULARY items, every card (text, cloze, mcq-single, mcq-multi) has a "Synonyms:" block with 2-4 bulleted synonyms, each with a nuance note and a Vietnamese gloss. If a vocab card has none, add it now.
 5. COMPLETENESS: every backExtra reads as a coherent, finished passage. No sentence ends mid-clause. No paragraph collides with the next ("...giáo dụgm**" or "...independent and  (adverb)" are FAILURES - they show truncation). Every "Meaning:" line ends in a period. Every example sentence ends in a period. Every label like "Word family:" or "Examples:" is followed by its actual content, not the start of the next section. If you spot any truncation or merge, rewrite the affected backExtra in full before emitting.
 6. JSON-specific: the whole output parses as one JSON array. Every mcq card has an "options" array of 4 strings and a "correct" index inside it. Newlines inside strings are written as \\n.
 7. Once all checks pass, emit the data. Do not emit checklist results, commentary, or markdown fences - just the raw data.

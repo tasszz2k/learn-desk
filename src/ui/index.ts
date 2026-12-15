@@ -7,6 +7,7 @@ export { Chip, FilterChip, type ChipProps, type ChipTone, type FilterChipProps }
 export { Card, type CardProps } from './Card';
 export { Eyebrow, type EyebrowProps } from './Eyebrow';
 export { Switch, type SwitchProps } from './Switch';
+export { ProgressStatus, Spinner, type ProgressStatusProps } from './ProgressStatus';
 export { ToastProvider } from './Toast';
 export { useToast, type ToastApi, type ToastOptions, type ToastAction } from './toastContext';
 export { Modal, type ModalProps } from './Modal';

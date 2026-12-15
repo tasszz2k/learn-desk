@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { ChevronLeftIcon, IconButton, SidebarIcon, Switch, cx } from '@/ui';
+import type { CSSProperties, ReactNode } from 'react';
+import { ChevronLeftIcon, IconButton, SidebarIcon, Spinner, Switch, cx } from '@/ui';
 import type { PdfOcrProgress } from '../viewer/mountPdfViewer';
 import {
   EraserIcon,
@@ -97,11 +97,18 @@ function OcrPill({ ocr }: { ocr: PdfOcrProgress }) {
     : ocr.state === 'error'
       ? 'OCR unavailable'
       : ocr.done < ocr.total ? `OCR ${ocr.done} / ${ocr.total}` : 'OCR done';
+  const working = ocr.state === 'running' && ocr.done < ocr.total;
+  const pct = `${Math.round((ocr.done / ocr.total) * 100)}%`;
   return (
     <span
       role="status"
-      className="rounded-full bg-clay-tint px-2.5 py-1.5 text-[12px] font-semibold whitespace-nowrap text-clay-dark"
+      style={working ? ({ '--ld-pct': pct } as CSSProperties) : undefined}
+      className={cx(
+        'rounded-full bg-clay-tint px-2.5 py-1.5 text-[12px] font-semibold whitespace-nowrap text-clay-dark',
+        working && 'ld-pill-progress',
+      )}
     >
+      {working && <Spinner size="xs" />}
       {text}
     </span>
   );

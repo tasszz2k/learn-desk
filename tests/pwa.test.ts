@@ -12,6 +12,7 @@ import {
   setUpdateBlocker,
   subscribeUpdateBlocked,
 } from '../src/pwa/updateBlockers';
+import { UPDATE_CHECK_MIN_GAP_MS, shouldCheckForUpdate } from '../src/pwa/updateSchedule';
 
 const SCOPE = 'https://tasszz2k.github.io/learn-desk/';
 
@@ -70,6 +71,33 @@ describe('service worker caching rules', () => {
     ];
     expect(reusableEntries(entries, { 'tesseract/a.wasm': 'h1', 'pdfjs/pdf.worker.min.mjs': 'old' }).map(e => e.url))
       .toEqual(['tesseract/a.wasm']);
+  });
+});
+
+describe('update check schedule', () => {
+  const base = { lastCheckAt: null, now: 1_000_000, online: true, visible: true };
+
+  it('checks at the first chance', () => {
+    expect(shouldCheckForUpdate(base)).toBe(true);
+  });
+
+  it('skips a check that comes too soon after the last one', () => {
+    const last = base.now - UPDATE_CHECK_MIN_GAP_MS + 1;
+    expect(shouldCheckForUpdate({ ...base, lastCheckAt: last })).toBe(false);
+  });
+
+  it('checks again once the gap has passed', () => {
+    const last = base.now - UPDATE_CHECK_MIN_GAP_MS;
+    expect(shouldCheckForUpdate({ ...base, lastCheckAt: last })).toBe(true);
+  });
+
+  it('never checks offline or while hidden', () => {
+    expect(shouldCheckForUpdate({ ...base, online: false })).toBe(false);
+    expect(shouldCheckForUpdate({ ...base, visible: false })).toBe(false);
+  });
+
+  it('recovers when the clock moves back', () => {
+    expect(shouldCheckForUpdate({ ...base, lastCheckAt: base.now + 60_000 })).toBe(true);
   });
 });
 

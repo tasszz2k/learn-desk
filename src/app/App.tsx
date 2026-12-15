@@ -13,13 +13,13 @@ export default function App() {
 
   return (
     <ToastProvider>
-      <UpdatePrompt />
       <ConfirmProvider>
         <SplitProvider>
           <div
             className="flex h-dvh flex-col overflow-hidden bg-paper text-ink pl-safe pr-safe"
           >
             {!fullScreen && <Header active={route.name} />}
+            <UpdatePrompt belowHeader={!fullScreen} />
             <SplitLayout>
               {/* Keyed by route name so a screen remounts when you switch
                   tabs, but not when only its sub-path or query changes. */}
