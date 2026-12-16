@@ -24,8 +24,10 @@ export default function NotebookAiPanel({ notebook, body, onInsertText, onClose 
   const contextKey = `notebook:${notebook.id}`;
   const assist = useNotebookAssist();
   const quiz = useQuizGeneration(notebook.id);
-  // A quiz job of this note that outlived the screen (tab switch) shows again.
-  const [mode, setMode] = useState<Mode>(() => (quiz.state.kind === 'idle' ? 'summarize' : 'quiz'));
+  // A quiz job that outlived the screen (tab switch) shows again. A job of
+  // another note counts too: every mode button but Ask is disabled while a job
+  // runs, so Summary would be a dead end, and the quiz view explains the wait.
+  const [mode, setMode] = useState<Mode>(() => (quiz.state.kind === 'idle' && !quiz.busy ? 'summarize' : 'quiz'));
   const [question, setQuestion] = useState('');
 
   const mine = assist.state.kind !== 'idle' && assist.state.contextKey === contextKey ? assist.state : null;
