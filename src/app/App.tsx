@@ -3,6 +3,7 @@ import { UpdatePrompt } from '@/pwa/UpdatePrompt';
 import { Header } from './Header';
 import { SplitLayout } from './SplitLayout';
 import { SplitProvider } from './SplitProvider';
+import { VersionBadge } from './VersionBadge';
 import { RouteView } from './routes';
 import { isFullScreenRoute } from './route';
 import { useRoute } from './useRoute';
@@ -27,6 +28,7 @@ export default function App() {
                 <RouteView route={route} />
               </div>
             </SplitLayout>
+            <VersionBadge />
           </div>
         </SplitProvider>
       </ConfirmProvider>
