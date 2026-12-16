@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import App from './app/App';
+import { loadDefaultPage } from './app/defaultPage';
 import { startModelDiscovery } from './core/gemini/models';
 import { runMigrations } from './core/migrations';
 import { pruneNotesNow } from './router';
@@ -16,6 +17,9 @@ async function start() {
   } catch (err) {
     console.error('[LearnDesk] migrations failed', err);
   }
+  // The start page must be known before the first render, or an empty hash
+  // would flash Study and then jump.
+  await loadDefaultPage();
   // First-run samples, before the first render so Study and Decks open
   // with content. The sample PDF is added in the background.
   try {

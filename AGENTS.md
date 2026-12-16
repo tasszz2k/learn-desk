@@ -89,6 +89,8 @@ Feature-local data (PDF library, annotations, OCR cache) does not need a router 
 
 `src/core/gemini/router.ts` (`runGeminiJob`) uses the Gemini REST API only. With no API key it returns `NO_API_KEY_ERROR` ("Add a Gemini API key in Settings"). There is no browser-window fallback.
 
+The `geminiApiKey` setting holds one or more keys, one per line (`parseApiKeys` in `src/core/gemini/keys.ts`). It stays one string so backups still work with the extension. Free quota is per Google project, so usage is stored per key (`STORAGE_KEYS.GEMINI_API_USAGE`: key hash, then model). `pickModelAndKey` keeps the model order and picks the key with the fewest calls today. A 429 puts that (key, model) pair in cooldown and the router retries with the next key. A 503 "high demand" cools the model for every key and moves to the next model. An auth error (401, 403, or 400 "API key not valid") drops that key for the job when more than one key exists. The model list is named by the first key (`hashApiKey`).
+
 ## Design system
 
 - Tokens: `src/styles/theme.css` (Tailwind 4 `@theme`). Use the token utilities: `bg-paper`, `bg-card`, `text-ink`, `text-ink-2`, `text-muted`, `border-rule`, `border-rule-strong`, `bg-chip`, `bg-desk`, the `clay-*`, `gold-*`, `moss-*` and `danger-*` families, `text-on-fill`, `font-serif`, `font-mono`, `rounded-card` (14px), `shadow-raised`, `shadow-pop`.
@@ -113,6 +115,7 @@ Each worker edits only its own `src/features/<name>/` folder and its own `tests/
 - **Screens.** `src/app/routes.tsx` renders the default export of `src/features/<name>/index.tsx`. Folders: `study`, `decks`, `import`, `stats`, `bookmarks`, `notebooks`, `pdf`, `settings`, `sidebar`. Keep the default export and its props.
 - **Props.** Every screen gets `route: Route` (`{ name, sub?, query }` from `@/app/route`). `notebooks` also gets `notebookId?` (from `#notebooks/<id>`). `pdf` also gets `docId?` and `page?` (from `#pdf/<docId>?page=N`).
 - **Deep links.** Any route accepts `#<name>/<sub>?<query>` with no change to `src/app`. Build links with `buildHash(name, sub, query)` and `pdfPageHash(docId, page)` from `@/app/route`. Navigate with `go(hash)` from `@/platform/nav`.
+- **Start page.** An empty or unknown hash opens the start page: Study by default, or the screen picked in Settings (Study and voice). `src/app/defaultPage.ts` holds it in `learndesk_default_page`, `main.tsx` loads it before the first render, and `useRoute` passes it to `parseHash` as the fallback. The logo links to it.
 - **Full-screen PDF reader.** On `#pdf/<docId>` the app header is hidden. The pdf feature renders its own header (back, title, tools, OCR pill, sidebar toggle). The SplitLayout and sidebar still work there.
 - **Sidebar.** `SplitLayout` renders the default export of `src/features/sidebar/index.tsx` inside `<aside>`. Landscape: a 16px drag divider and a stored width. Portrait: a full-width overlay.
 - **Split state.** `useSplit()` from `@/app/splitContext` gives `sidebarOpen`, `sidebarRatio`, `setSidebarOpen`, `toggleSidebar` and `setSidebarRatio`. Use `SPLIT_PRESETS.third` and `SPLIT_PRESETS.half` from `@/app/split` for the 1/3 and 1/2 buttons. The state persists in `learndesk_ui`.

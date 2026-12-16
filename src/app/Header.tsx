@@ -1,12 +1,14 @@
 import { IconButton, LogoMark, PillNav, SidebarIcon } from '@/ui';
 import { useSplit } from './splitContext';
-import { buildHash, DEFAULT_ROUTE, ROUTE_LABELS, ROUTE_NAMES, type RouteName } from './route';
+import { buildHash, ROUTE_LABELS, ROUTE_NAMES, type RouteName } from './route';
+import { useDefaultPage } from './useRoute';
 
 const NAV_ITEMS = ROUTE_NAMES.map(name => ({ id: name, label: ROUTE_LABELS[name], href: buildHash(name) }));
 
 function Brand() {
+  const startPage = useDefaultPage();
   return (
-    <a href={buildHash(DEFAULT_ROUTE)} aria-label="Learn Desk home" className="flex min-h-11 items-center gap-2.5 no-underline">
+    <a href={buildHash(startPage)} aria-label="Learn Desk home" className="flex min-h-11 items-center gap-2.5 no-underline">
       <div className="flex size-9 items-center justify-center rounded-[9px] border border-rule bg-card">
         <LogoMark />
       </div>

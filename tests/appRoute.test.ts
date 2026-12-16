@@ -12,9 +12,20 @@ import {
 
 describe('parseHash', () => {
   it('defaults to study', () => {
-    expect(parseHash('')).toEqual({ name: 'pdf', query: {} });
-    expect(parseHash('#')).toEqual({ name: 'pdf', query: {} });
-    expect(parseHash('#nope')).toEqual({ name: 'pdf', query: {} });
+    expect(parseHash('')).toEqual({ name: 'study', query: {} });
+    expect(parseHash('#')).toEqual({ name: 'study', query: {} });
+    expect(parseHash('#nope')).toEqual({ name: 'study', query: {} });
+  });
+
+  it('uses the chosen start page for an empty or unknown hash', () => {
+    expect(parseHash('', 'notebooks')).toEqual({ name: 'notebooks', query: {} });
+    expect(parseHash('#nope', 'pdf')).toEqual({ name: 'pdf', query: {} });
+    // A real hash always wins over the start page.
+    expect(parseHash('#decks', 'pdf').name).toBe('decks');
+  });
+
+  it('does not read an unknown hash tail as a sub-path of the start page', () => {
+    expect(parseHash('#nope/x', 'pdf')).toEqual({ name: 'pdf', query: {} });
   });
 
   it('parses every top-level route', () => {

@@ -2,7 +2,10 @@
 //
 //   #study                 #decks           #import        #stats
 //   #notebooks             #notebooks/<id>  #bookmarks     #settings
-//   #pdf (default)         #pdf/<docId>?page=N
+//   #pdf                   #pdf/<docId>?page=N
+//
+// An empty or unknown hash opens the start page: Study unless the user
+// picked another one in Settings (see defaultPage.ts).
 //
 // Every route accepts an optional "/<sub>" segment and a "?query" so a
 // feature can add deep links (for example #settings/backup) without a
@@ -41,7 +44,8 @@ export interface Route {
   query: Record<string, string>;
 }
 
-export const DEFAULT_ROUTE: RouteName = 'pdf';
+// Start page when the user has not picked one in Settings.
+export const DEFAULT_ROUTE: RouteName = 'study';
 
 // Hashes the extension used for the same screens. The popup and old links
 // in notebooks still point at them.
@@ -50,7 +54,9 @@ const ALIASES: Record<string, RouteName> = {
   statistics: 'stats',
 };
 
-export function parseHash(hash: string): Route {
+// "fallback" is the start page for an empty or unknown hash. It stays a
+// parameter so this file remains pure; the stored choice is in defaultPage.ts.
+export function parseHash(hash: string, fallback: RouteName = DEFAULT_ROUTE): Route {
   const raw = hash.replace(/^#/, '');
   const qIndex = raw.indexOf('?');
   const path = qIndex >= 0 ? raw.slice(0, qIndex) : raw;
@@ -61,7 +67,7 @@ export function parseHash(hash: string): Route {
   const base = head.split(':')[0].toLowerCase();
   const name = (ROUTE_NAMES as readonly string[]).includes(base)
     ? (base as RouteName)
-    : ALIASES[base] ?? DEFAULT_ROUTE;
+    : ALIASES[base] ?? fallback;
 
   const query: Record<string, string> = {};
   for (const [k, v] of new URLSearchParams(search)) query[k] = v;

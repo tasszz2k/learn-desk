@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react';
+import { setDefaultPage } from '@/app/defaultPage';
+import { ROUTE_LABELS, ROUTE_NAMES, type RouteName } from '@/app/route';
+import { useDefaultPage } from '@/app/useRoute';
 import type { Settings } from '@/core/types';
 import { Select, Switch } from '@/ui';
 import { FieldBox, Row, SecretField, SectionTitle, SettingsCard } from './controls';
@@ -36,11 +39,31 @@ function VoiceEngine() {
   );
 }
 
+const START_PAGE_OPTIONS = ROUTE_NAMES.map(name => ({ value: name, label: ROUTE_LABELS[name] }));
+
+function StartPage() {
+  const value = useDefaultPage();
+  return (
+    <FieldBox>
+      <Select<RouteName>
+        value={value}
+        ariaLabel="Start page"
+        width="100%"
+        options={START_PAGE_OPTIONS}
+        onChange={v => void setDefaultPage(v)}
+      />
+    </FieldBox>
+  );
+}
+
 export function StudySection({ settings, patch }: { settings: Settings; patch: (p: Partial<Settings>) => void }) {
   return (
     <>
       <SectionTitle>Study and voice</SectionTitle>
       <SettingsCard>
+        <Row label="Start page" hint="The screen that opens when you launch the app, and where the Learn Desk logo goes. Study is the default.">
+          <StartPage />
+        </Row>
         <Row inline label="Allow skip" hint="Show a Skip button and let Esc move past a card without grading.">
           <Switch label="Allow skip" checked={settings.allowSkip} onChange={v => patch({ allowSkip: v })} />
         </Row>
