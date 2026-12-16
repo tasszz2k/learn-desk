@@ -14,13 +14,15 @@ interface StudyQuizProps {
   now: number;
   compact?: boolean;
   keyboard?: boolean;
+  // Save the sitting so it survives leaving the screen. One instance only.
+  persist?: boolean;
   className?: string;
 }
 
 // The quiz card plus its loading and "all done" states. Used by the Study
 // screen (both orientations) and by StudyPanel in the sidebar. Key it by
 // deck id so a deck change starts a new sitting.
-export default function StudyQuiz({ deckId, data, now, compact = false, keyboard = true, className }: StudyQuizProps) {
+export default function StudyQuiz({ deckId, data, now, compact = false, keyboard = true, persist = false, className }: StudyQuizProps) {
   const confirm = useConfirm();
   const [editing, setEditing] = useState<CardModel | null>(null);
   const { cards, decks, settings } = data;
@@ -28,6 +30,7 @@ export default function StudyQuiz({ deckId, data, now, compact = false, keyboard
   const session = useStudySession({
     deckId,
     settings,
+    persist,
     queueSize: () => {
       const now = Date.now();
       return cards.filter(c => (!deckId || c.deckId === deckId) && c.due <= now).length;
@@ -147,6 +150,8 @@ export default function StudyQuiz({ deckId, data, now, compact = false, keyboard
         onSkip={() => void session.skip()}
         onEdit={() => setEditing(card)}
         onDelete={() => void handleDelete()}
+        initialDraft={session.draft}
+        onDraftChange={session.onDraftChange}
       />
       {session.practice && (
         <div className="mt-4 text-[12px] text-muted">Practice mode: cards are served even when they are not due.</div>

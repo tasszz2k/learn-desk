@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import './index.css';
 import App from './app/App';
 import { loadDefaultPage } from './app/defaultPage';
+import { restoreLastRoute, trackLastRoute } from './app/lastRoute';
 import { startModelDiscovery } from './core/gemini/models';
 import { runMigrations } from './core/migrations';
 import { pruneNotesNow } from './router';
@@ -20,6 +21,8 @@ async function start() {
   // The start page must be known before the first render, or an empty hash
   // would flash Study and then jump.
   await loadDefaultPage();
+  await restoreLastRoute();
+  trackLastRoute();
   // First-run samples, before the first render so Study and Decks open
   // with content. The sample PDF is added in the background.
   try {

@@ -117,7 +117,7 @@ export default function StudyScreen(_props: StudyScreenProps) {
       </div>
       <ProgressBar value={counts.progress} height={6} label={`Today: ${todayLabel} cards`} className="hidden portrait:block" />
 
-      {data.loaded && <StudyQuiz key={activeDeckId} deckId={activeDeckId} data={data} now={now} />}
+      {data.loaded && <StudyQuiz key={activeDeckId} deckId={activeDeckId} data={data} now={now} persist />}
     </div>
   );
 }

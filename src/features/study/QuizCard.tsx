@@ -6,7 +6,7 @@ import { Button, CheckIcon, Chip, CloseIcon, Eyebrow, Menu, PencilIcon, cx } fro
 import AnswerFeedback from './AnswerFeedback';
 import RenderBackExtra from './RenderBackExtra';
 import SpeakButton from './SpeakButton';
-import type { UserAnswer } from './useStudySession';
+import type { Draft, UserAnswer } from './useStudySession';
 import {
   KIND_LABEL,
   KIND_TONE,
@@ -44,6 +44,10 @@ export interface QuizCardProps {
   onSkip: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  // Input to start with (a resumed card) and a report of every change, so the
+  // session can save unsent input.
+  initialDraft?: Draft | null;
+  onDraftChange?: (text: string, selected: number[]) => void;
 }
 
 function PlayIcon() {
@@ -94,10 +98,12 @@ export default function QuizCard({
   onSkip,
   onEdit,
   onDelete,
+  initialDraft,
+  onDraftChange,
 }: QuizCardProps) {
   const inputId = useId();
-  const [text, setText] = useState('');
-  const [selected, setSelected] = useState<number[]>([]);
+  const [text, setText] = useState(initialDraft?.text ?? '');
+  const [selected, setSelected] = useState<number[]>(initialDraft?.selected ?? []);
   const [retryComplete, setRetryComplete] = useState(false);
   const [attemptDiff, setAttemptDiff] = useState<DiffChar[] | null>(null);
   const [seenPhase, setSeenPhase] = useState(phase);
@@ -119,6 +125,12 @@ export default function QuizCard({
     setSeenPhase(phase);
     if (phase === 'feedback' && needsRetry(card, grade)) setText('');
   }
+
+  // Only the answering phase: after a wrong answer the field is cleared for
+  // the retype, and that retype is not worth restoring.
+  useEffect(() => {
+    if (phase === 'answering') onDraftChange?.(text, selected);
+  }, [phase, text, selected, onDraftChange]);
 
   useEffect(() => {
     // Programmatic focus pops the on-screen keyboard over the card on iPad,

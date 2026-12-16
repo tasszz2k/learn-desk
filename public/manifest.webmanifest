@@ -3,7 +3,7 @@
   "short_name": "Learn Desk",
   "description": "Flashcards, notebooks, bookmarks and a PDF reader for iPad. All data stays on the device.",
   "id": "/learn-desk/",
-  "start_url": "./#pdf",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
