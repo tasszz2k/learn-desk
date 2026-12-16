@@ -40,13 +40,19 @@ export interface NotebooksPanelProps {
 // The sidebar has no URL of its own, so it remembers its notebook here.
 const SIDEBAR_NOTEBOOK_KEY: LearnDeskKey = 'learndesk_sidebar_notebook';
 
+// The Notebooks tab links to "#notebooks" with no id, so a return from another
+// tab would open the most recently edited note instead of the one the learner
+// left (and its running AI job). The screen remembers it here while the app
+// stays open. A reload restores it from the URL hash.
+let lastOpenedId: string | null = null;
+
 export function NotebooksPanel({ embedded = false, notebookId, className, ref }: NotebooksPanelProps) {
   const { notebooks, loaded, save, remove, moveFolder, restoreSamples } = useNotebooks();
   const toast = useToast();
   const dialog = useDialogs();
   const editorRef = useRef<NotebookEditorHandle | null>(null);
 
-  const [activeId, setActiveId] = useState<string | null>(notebookId ?? null);
+  const [activeId, setActiveId] = useState<string | null>(notebookId ?? (embedded ? null : lastOpenedId));
   const [bodyText, setBodyText] = useState('');
   // The body that belongs to activeId. Until getBody resolves, bodyText
   // still holds the previous notebook's text and must not reach the editor.
@@ -105,6 +111,7 @@ export function NotebooksPanel({ embedded = false, notebookId, className, ref }:
       void setAppState(SIDEBAR_NOTEBOOK_KEY, activeId);
       return;
     }
+    lastOpenedId = activeId;
     const desired = buildHash('notebooks', activeId);
     if (window.location.hash !== desired) {
       try {
@@ -523,6 +530,10 @@ export function NotebooksPanel({ embedded = false, notebookId, className, ref }:
           style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
         >
           <NotebookAiPanel
+            // The pane picks its mode once, from the note's quiz job. A new key
+            // per note makes it pick again, so a running quiz shows after a
+            // switch between notes.
+            key={activeNotebook.id}
             notebook={activeNotebook}
             body={bodyText}
             onInsertText={md => editorRef.current?.insertAtCursor(md)}
