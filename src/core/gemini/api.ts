@@ -38,7 +38,9 @@ export interface ApiCallbacks {
 
 // 'not_found': Google removed the model (or never served it to this key).
 // The router skips it and tries the next one.
-export type ApiErrorCode = 'auth' | 'rate_limit' | 'not_found' | 'network' | 'other';
+// 'overloaded': Google answered 503 "high demand". It is not the key's fault
+// and it passes soon, so the router tries another model or key.
+export type ApiErrorCode = 'auth' | 'rate_limit' | 'overloaded' | 'not_found' | 'network' | 'other';
 
 export interface ApiOk {
   ok: true;
@@ -61,6 +63,11 @@ const BASE = 'https://generativelanguage.googleapis.com/v1beta';
 // Match the existing web automation hard-cap so a model that gets stuck in
 // "thinking" mode aborts cleanly instead of dragging out forever.
 const HARD_TIMEOUT_MS = 4 * 60 * 1000;
+// A stream can go silent without closing (a dropped Wi-Fi link, an iPad that
+// slept the page), and the hard cap alone leaves the UI frozen for 4 minutes.
+// The first chunk may follow a long "thinking" phase, so it gets more time.
+export const FIRST_CHUNK_IDLE_MS = 2 * 60 * 1000;
+export const STREAM_IDLE_MS = 45 * 1000;
 
 interface ContentPart {
   text?: string;
@@ -177,7 +184,10 @@ export function parseRetryDelayMs(body: unknown): number | undefined {
 // "is not found for API version" text with a 400, so the message counts too.
 export function classifyHttpError(status: number, message: string): ApiErrorCode {
   if (status === 401 || status === 403) return 'auth';
+  // Google answers a malformed or revoked key with 400, not 401.
+  if (/api key not valid|API_KEY_INVALID|api key expired/i.test(message)) return 'auth';
   if (status === 429) return 'rate_limit';
+  if (status === 503 || /high demand|overloaded/i.test(message)) return 'overloaded';
   if (status === 404 || /\bnot found\b/i.test(message)) return 'not_found';
   return 'other';
 }
@@ -191,6 +201,24 @@ export async function runGeminiApi(
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), HARD_TIMEOUT_MS);
+  let stalledAfterMs = 0;
+  let idleId: ReturnType<typeof setTimeout> | undefined;
+  const armIdle = (ms: number) => {
+    clearTimeout(idleId);
+    idleId = setTimeout(() => {
+      stalledAfterMs = ms;
+      controller.abort();
+    }, ms);
+  };
+  const clearTimers = () => {
+    clearTimeout(timeoutId);
+    clearTimeout(idleId);
+  };
+  const abortMessage = (what: string) =>
+    stalledAfterMs > 0
+      ? `Gemini stopped sending data for ${Math.floor(stalledAfterMs / 1000)}s. Check your connection and try again.`
+      : `${what} aborted after ${Math.floor(HARD_TIMEOUT_MS / 1000)}s.`;
+  armIdle(FIRST_CHUNK_IDLE_MS);
 
   let response: Response;
   try {
@@ -204,19 +232,19 @@ export async function runGeminiApi(
       signal: controller.signal,
     });
   } catch (err) {
-    clearTimeout(timeoutId);
+    clearTimers();
     const isAbort = err instanceof Error && err.name === 'AbortError';
     return {
       ok: false,
       code: 'network',
       error: isAbort
-        ? `Request aborted after ${Math.floor(HARD_TIMEOUT_MS / 1000)}s.`
+        ? abortMessage('Request')
         : (err instanceof Error ? err.message : String(err)),
     };
   }
 
   if (!response.ok) {
-    clearTimeout(timeoutId);
+    clearTimers();
     let raw = '';
     try { raw = await response.text(); } catch { /* ignore */ }
     let parsed: unknown = undefined;
@@ -231,7 +259,7 @@ export async function runGeminiApi(
 
   const reader = response.body?.getReader();
   if (!reader) {
-    clearTimeout(timeoutId);
+    clearTimers();
     return { ok: false, code: 'other', error: 'Empty response body.' };
   }
 
@@ -285,6 +313,7 @@ export async function runGeminiApi(
     while (true) {
       const { value, done } = await reader.read();
       if (done) break;
+      armIdle(STREAM_IDLE_MS);
       buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
       let sep: number;
       while ((sep = buffer.indexOf('\n\n')) !== -1) {
@@ -297,17 +326,16 @@ export async function runGeminiApi(
     // blank line on the final frame).
     consumeEventBlock(buffer);
   } catch (err) {
-    clearTimeout(timeoutId);
     const isAbort = err instanceof Error && err.name === 'AbortError';
     return {
       ok: false,
       code: 'network',
       error: isAbort
-        ? `Stream aborted after ${Math.floor(HARD_TIMEOUT_MS / 1000)}s.`
+        ? abortMessage('Stream')
         : (err instanceof Error ? err.message : String(err)),
     };
   } finally {
-    clearTimeout(timeoutId);
+    clearTimers();
   }
 
   if (!accumulated) {

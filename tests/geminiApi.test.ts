@@ -5,6 +5,7 @@ import {
   extractTextFromEvent,
   parseRetryDelayMs,
   runGeminiApi,
+  STREAM_IDLE_MS,
 } from '../src/core/gemini/api';
 
 afterEach(() => {
@@ -139,6 +140,48 @@ function streamFromFrames(frames: string[]): ReadableStream<Uint8Array> {
 }
 
 describe('runGeminiApi', () => {
+  it('gives up when the stream goes silent after the first chunk', async () => {
+    vi.useFakeTimers();
+    try {
+      const encoder = new TextEncoder();
+      // One frame, then silence. The stream rejects when the request aborts,
+      // as a real fetch body does.
+      const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+        let sent = false;
+        const body = new ReadableStream<Uint8Array>({
+          pull(controller) {
+            if (!sent) {
+              sent = true;
+              controller.enqueue(encoder.encode('data: {"candidates":[{"content":{"parts":[{"text":"[{"}]}}]}\n\n'));
+              return;
+            }
+            return new Promise<void>((_resolve, reject) => {
+              init.signal?.addEventListener('abort', () => {
+                const err = new Error('aborted');
+                err.name = 'AbortError';
+                reject(err);
+              });
+            });
+          },
+        });
+        return new Response(body, { status: 200 });
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const pending = runGeminiApi({ apiKey: 'k', model: 'gemini-3-flash-preview', prompt: 'hi' });
+      await vi.advanceTimersByTimeAsync(STREAM_IDLE_MS + 1000);
+      const result = await pending;
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.code).toBe('network');
+        expect(result.error).toContain('stopped sending data');
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('streams accumulated snapshots through onChunk and resolves with the final text', async () => {
     const frames = [
       'data: {"candidates":[{"content":{"parts":[{"text":"Hello"}]}}]}\n\n',

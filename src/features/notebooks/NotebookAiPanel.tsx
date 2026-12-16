@@ -136,8 +136,9 @@ export default function NotebookAiPanel({ notebook, body, onInsertText, onClose 
             quiz.state.kind === 'running' ? (
               <ProgressStatus
                 variant="inline"
-                label="Writing cards from this note"
-                dots={quiz.state.liveCount === 0}
+                label={quiz.state.stage === 'Writing cards' ? 'Writing cards from this note' : quiz.state.stage}
+                dots
+                detail={quiz.state.max > 0 ? `Attempt ${quiz.state.attempt} of ${quiz.state.max}` : undefined}
                 step={{ current: quiz.state.batch, total: quiz.state.batches }}
                 count={{ value: quiz.state.liveCount, unit: 'cards so far' }}
               />

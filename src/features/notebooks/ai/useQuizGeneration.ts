@@ -12,7 +12,7 @@ import { PENDING_IMPORT_KEY, buildPendingImport, inferDeckNameFromCards } from '
 
 export type QuizState =
   | { kind: 'idle' }
-  | { kind: 'running'; liveCount: number; batch: number; batches: number }
+  | { kind: 'running'; liveCount: number; batch: number; batches: number; stage: string; attempt: number; max: number }
   | { kind: 'success'; count: number; note?: string }
   | { kind: 'error'; message: string; noKey: boolean };
 
@@ -39,7 +39,7 @@ export function useQuizGeneration() {
     const current = () => alive.current && jobRef.current === job;
     const batches = quizJob.items.length > BATCH_SIZE ? chunk(quizJob.items, BATCH_SIZE) : null;
     const total = batches?.length ?? 1;
-    setState({ kind: 'running', liveCount: 0, batch: 1, batches: total });
+    setState({ kind: 'running', liveCount: 0, batch: 1, batches: total, stage: 'Waiting for Gemini', attempt: 1, max: 0 });
 
     const bodies: string[] = [];
     let cardsSoFar = 0;
@@ -55,8 +55,23 @@ export function useQuizGeneration() {
         minCards: (items ?? quizJob.items).length,
         callbacks: {
           onChunk: text => {
-            if (current()) setState({ kind: 'running', liveCount: cardsSoFar + (text.match(/"front"/g) ?? []).length, batch: i + 1, batches: total });
+            const liveCount = cardsSoFar + (text.match(/"front"/g) ?? []).length;
+            if (current()) setState(prev => (prev.kind === 'running' ? { ...prev, liveCount, batch: i + 1, stage: 'Writing cards' } : prev));
           },
+        },
+        // A repair request sends no text until the model answers, so without
+        // this the counter would sit on the last attempt's number.
+        onRetry: ({ attempt, max, errorCount }) => {
+          if (!current()) return;
+          setState({
+            kind: 'running',
+            liveCount: cardsSoFar,
+            batch: i + 1,
+            batches: total,
+            stage: `Fixing ${errorCount} ${errorCount === 1 ? 'problem' : 'problems'}`,
+            attempt,
+            max,
+          });
         },
       });
       if (jobRef.current !== job) return;
