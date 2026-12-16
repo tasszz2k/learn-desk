@@ -13,8 +13,10 @@ export type QuizState =
 // when the learner opens another tab and the progress is back when they return.
 // The JSON is handed to the Import screen through the pending-import key; the
 // store opens #import only while this notebook's pane is still on screen.
+export const NOTEBOOK_OWNER_PREFIX = 'notebook:';
+
 export function useQuizGeneration(notebookId: string) {
-  const ownerKey = `notebook:${notebookId}`;
+  const ownerKey = `${NOTEBOOK_OWNER_PREFIX}${notebookId}`;
   const gen = useAiGeneration(ownerKey);
   const { mine } = gen;
 
