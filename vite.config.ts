@@ -85,15 +85,21 @@ function serviceWorkerPlugin(): Plugin {
   };
 }
 
-// The patch number is the git commit count, so every deploy gets a new
-// version with no manual bump and no bot commit back to main. package.json
-// only sets major.minor. A shallow clone gives a wrong count, so the deploy
-// workflow checks out full history. Without git the package.json version is used.
+// Semantic version. package.json sets major.minor (bump the minor for a
+// feature, the major for a breaking change). The patch is the number of
+// commits since the commit that last changed the package.json version, so it
+// restarts at 0 on every minor or major bump and every other deploy still
+// gets a new version with no bot commit back to main. A shallow clone gives
+// a wrong count, so the deploy workflow checks out full history. Without git
+// the package.json version is used.
+function git(args: string): string {
+  return execSync(`git ${args}`, { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+}
+
 function appVersion(): string {
   try {
-    const count = execSync('git rev-list --count HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
-      .toString()
-      .trim();
+    const bump = git('log -n1 --format=%H -G"^  \\"version\\":" -- package.json');
+    const count = git(`rev-list --count ${bump ? `${bump}..HEAD` : 'HEAD'}`);
     if (!/^\d+$/.test(count)) return pkg.version;
     const [major, minor] = pkg.version.split('.');
     return `${major}.${minor}.${count}`;

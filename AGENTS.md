@@ -59,7 +59,7 @@ There is no `chrome.*` in this repo. `@types/chrome` is not installed, so a `chr
 | `platform/bus.ts` | `chrome.runtime.sendMessage` | `send<T>(message)` returns `Response<T>`. Calls `src/router` in the page. |
 | `platform/nav.ts` | `chrome.tabs.create`, `chrome.runtime.getURL` | `go(hash)` and `assetUrl(path)` for files in `public/`. |
 | `platform/files.ts` | `file://` access | `pickPdf()`, `pickFile(accept)`. |
-| `platform/meta.ts` | `chrome.runtime.getManifest` | `APP_NAME`, `APP_VERSION`. The version is `major.minor` from `package.json` plus the git commit count as patch (set in `vite.config.ts`). Change `package.json` only for a major or minor bump. |
+| `platform/meta.ts` | `chrome.runtime.getManifest` | `APP_NAME`, `APP_VERSION`. The version is semantic: `major.minor` from `package.json` plus a patch that counts the commits since the last commit that changed the `package.json` version (set in `vite.config.ts`). Bump the minor in `package.json` for a new feature (the patch restarts at 0), the major for a breaking change. A fix needs no bump. |
 
 Rules:
 
