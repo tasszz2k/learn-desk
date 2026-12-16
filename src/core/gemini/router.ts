@@ -11,6 +11,7 @@
 import { getSettings } from '../storage';
 import type { GeminiJobStage, GeminiJobMode } from '../types';
 import {
+  CANCELLED_ERROR,
   runGeminiApi,
   type ApiAudio,
   type ApiHistoryTurn,
@@ -46,6 +47,8 @@ export interface JobSpec {
   // extension API so ported callers compile; the API transport is stateless
   // and does not read it.
   contextKey?: string;
+  // Aborts the job. The result is `{ ok: false, error: CANCELLED_ERROR }`.
+  signal?: AbortSignal;
 }
 
 export interface JobCallbacks {
@@ -77,6 +80,7 @@ export interface RunErr {
 export type RunResult = RunOk | RunErr;
 
 export const NO_API_KEY_ERROR = 'Add a Gemini API key in Settings';
+export { CANCELLED_ERROR };
 
 // ---------- helpers ----------
 
@@ -146,6 +150,9 @@ export async function runGeminiJob(
       return { ok: false, source: 'api', error };
     }
 
+    // The learner may cancel between two attempts (a rotation to another key).
+    if (spec.signal?.aborted) return { ok: false, source: 'api', error: CANCELLED_ERROR };
+
     const pick = await pickKeyedModel(preferredModel, strategy, usable, Date.now(), view);
     if (!pick) {
       const multi = keyById.size > 1;
@@ -172,6 +179,7 @@ export async function runGeminiJob(
         history: apiHistory.length ? apiHistory : undefined,
         audio: apiAudio,
         systemInstruction: personalContext || undefined,
+        signal: spec.signal,
       },
       {
         onChunk: text => {
@@ -192,6 +200,9 @@ export async function runGeminiJob(
       callbacks.onStage?.('done');
       return { ok: true, source: 'api', model, text: apiResult.text };
     }
+
+    // Not an error to report or retry: the learner asked for it.
+    if (apiResult.code === 'cancelled') return { ok: false, source: 'api', error: CANCELLED_ERROR };
 
     if (apiResult.code === 'rate_limit') {
       console.warn(`[gemini] ${model} rate-limited on key ${keyId}; rotating. ${apiResult.error}`);

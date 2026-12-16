@@ -30,6 +30,9 @@ export interface ApiSpec {
   systemInstruction?: string;
   // Forwarded onto generationConfig. Default 0.7 covers the existing prompts.
   temperature?: number;
+  // Lets the learner stop a long job. Aborting ends the request at once and
+  // returns the 'cancelled' code, which callers must not retry.
+  signal?: AbortSignal;
 }
 
 export interface ApiCallbacks {
@@ -40,7 +43,9 @@ export interface ApiCallbacks {
 // The router skips it and tries the next one.
 // 'overloaded': Google answered 503 "high demand". It is not the key's fault
 // and it passes soon, so the router tries another model or key.
-export type ApiErrorCode = 'auth' | 'rate_limit' | 'overloaded' | 'not_found' | 'network' | 'other';
+export type ApiErrorCode = 'auth' | 'rate_limit' | 'overloaded' | 'not_found' | 'network' | 'cancelled' | 'other';
+
+export const CANCELLED_ERROR = 'Cancelled';
 
 export interface ApiOk {
   ok: true;
@@ -199,6 +204,8 @@ export async function runGeminiApi(
   const url = `${BASE}/models/${encodeURIComponent(spec.model)}:streamGenerateContent?alt=sse`;
   const body = buildRequestBody(spec);
 
+  if (spec.signal?.aborted) return { ok: false, code: 'cancelled', error: CANCELLED_ERROR };
+
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), HARD_TIMEOUT_MS);
   let stalledAfterMs = 0;
@@ -210,9 +217,12 @@ export async function runGeminiApi(
       controller.abort();
     }, ms);
   };
+  const onUserAbort = () => controller.abort();
+  spec.signal?.addEventListener('abort', onUserAbort, { once: true });
   const clearTimers = () => {
     clearTimeout(timeoutId);
     clearTimeout(idleId);
+    spec.signal?.removeEventListener('abort', onUserAbort);
   };
   const abortMessage = (what: string) =>
     stalledAfterMs > 0
@@ -233,6 +243,7 @@ export async function runGeminiApi(
     });
   } catch (err) {
     clearTimers();
+    if (spec.signal?.aborted) return { ok: false, code: 'cancelled', error: CANCELLED_ERROR };
     const isAbort = err instanceof Error && err.name === 'AbortError';
     return {
       ok: false,
@@ -326,6 +337,7 @@ export async function runGeminiApi(
     // blank line on the final frame).
     consumeEventBlock(buffer);
   } catch (err) {
+    if (spec.signal?.aborted) return { ok: false, code: 'cancelled', error: CANCELLED_ERROR };
     const isAbort = err instanceof Error && err.name === 'AbortError';
     return {
       ok: false,

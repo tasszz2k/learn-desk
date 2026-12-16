@@ -2,8 +2,7 @@ import { Fragment, useCallback, useEffect, useState } from 'react';
 import type { Route } from '@/app/route';
 import type { Deck, NewCard, ParsedCard, ParseResult } from '@/core/types';
 import { parseJSON } from '@/core/parser';
-import { uniqueDeckName } from '@/core/deckNames';
-import { NO_API_KEY_ERROR, runGeminiJob } from '@/core/gemini/router';
+import { NO_API_KEY_ERROR } from '@/core/gemini/router';
 import { send } from '@/platform/bus';
 import { subscribe } from '@/platform/kvEvents';
 import { pickFile } from '@/platform/files';
@@ -13,7 +12,7 @@ import { fieldClass } from '@/features/decks/formStyles';
 import RenderBackExtra from '@/features/study/RenderBackExtra';
 import { KIND_SHORT_LABEL, KIND_TONE } from '@/features/study/utils';
 import PromptGenerator, { type AiJob } from './PromptGenerator';
-import { BATCH_SIZE, chunk, generateUntilValid, mergeCardBodies } from './aiRetry';
+import { IMPORT_OWNER, lostBatchesText, resetGeneration, useAiGeneration } from './aiGenerationStore';
 import { PENDING_IMPORT_KEY, takePendingImport, type PendingImport } from './pendingImport';
 
 export interface ImportScreenProps {
@@ -34,10 +33,7 @@ function correctIndices(card: ParsedCard): number[] {
   return Array.isArray(card.correct) ? card.correct : [card.correct];
 }
 
-type AiState =
-  | { kind: 'idle' }
-  | { kind: 'running'; stage: string; chars: number; attempt: number; max: number; batch: number; batches: number }
-  | { kind: 'error'; message: string };
+const IDLE = { kind: 'idle' } as const;
 
 // What the last AI run ended with, shown above the preview.
 type AiNote = { clean: boolean; attempts: number; batches: number; reason?: string };
@@ -56,8 +52,28 @@ export default function ImportScreen(_props: ImportScreenProps) {
   const [expanded, setExpanded] = useState<number | null>(null);
   // Generating with AI is the main path. Pasting JSON by hand is ad hoc.
   const [manualOpen, setManualOpen] = useState(false);
-  const [ai, setAi] = useState<AiState>({ kind: 'idle' });
+  const gen = useAiGeneration(IMPORT_OWNER);
+  const ai = gen.mine ?? IDLE;
+  const [seenJob, setSeenJob] = useState<number | null>(null);
   const [aiNote, setAiNote] = useState<AiNote | null>(null);
+
+  // A job that ended while this screen was open (or while it was closed) gets
+  // its summary note once. Set during render, as React advises for state
+  // that follows an outside value.
+  const done = gen.mine?.kind === 'success' ? gen.mine : null;
+  if (done && done.jobId !== seenJob) {
+    setSeenJob(done.jobId);
+    setAiNote({
+      clean: done.clean,
+      attempts: done.attempts,
+      batches: done.batches,
+      reason: lostBatchesText(done) ?? done.stopReason,
+    });
+  }
+  useEffect(() => {
+    // The cards are already in the pending-import key; the note is shown.
+    if (done) resetGeneration();
+  }, [done]);
 
   const loadDecks = useCallback(async () => {
     const res = await send<Deck[]>({ type: 'get_decks' });
@@ -165,82 +181,19 @@ export default function ImportScreen(_props: ImportScreenProps) {
     }
   }
 
-  async function sendToGemini(job: AiJob) {
+  function sendToGemini(job: AiJob) {
     setAiNote(null);
-    // A long list in one request overruns the model's output limit, so it is
-    // cut into batches that are generated and checked one by one.
-    const batches = job.auto && job.items.length > BATCH_SIZE ? chunk(job.items, BATCH_SIZE) : null;
-    const total = batches?.length ?? 1;
-    setAi({ kind: 'running', stage: 'Sending prompt', chars: 0, attempt: 1, max: 0, batch: 1, batches: total });
-
-    const bodies: string[] = [];
-    let attempts = 0;
-    let unclean = 0;
-    let stopReason: string | undefined;
-    let firstError: string | undefined;
-
-    for (let i = 0; i < total; i++) {
-      const items = batches?.[i];
-      const outcome = await generateUntilValid({
-        prompt: items ? job.buildPrompt(items.join('\n')) : job.prompt,
-        run: runGeminiJob,
-        parse: parseJSON,
-        minCards: items ? items.length : job.auto ? job.items.length : 0,
-        callbacks: {
-          onStage: stage => {
-            if (stage === 'streaming') return;
-            setAi(prev => (prev.kind === 'running' ? { ...prev, stage: stage === 'extracting' ? 'Reading cards' : 'Waiting for Gemini' } : prev));
-          },
-          onChunk: text => setAi(prev => (prev.kind === 'running' ? { ...prev, stage: 'Writing cards', chars: text.length } : prev)),
-        },
-        onRetry: ({ attempt, max, errorCount }) =>
-          setAi(prev => ({
-            kind: 'running',
-            stage: `Fixing ${errorCount} ${errorCount === 1 ? 'problem' : 'problems'}`,
-            chars: 0,
-            attempt,
-            max,
-            batch: prev.kind === 'running' ? prev.batch : i + 1,
-            batches: total,
-          })),
-      });
-      if (outcome.kind === 'failed') {
-        // A key or quota problem will fail every later batch too.
-        firstError = outcome.error;
-        stopReason = outcome.error;
-        break;
-      }
-      attempts += outcome.attempts;
-      bodies.push(outcome.body);
-      if (outcome.kind === 'partial') {
-        unclean++;
-        stopReason ??= outcome.reason ?? outcome.result.errors[0]?.message;
-        if (outcome.reason) break;
-      }
-      if (i + 1 < total) {
-        setAi({ kind: 'running', stage: 'Sending prompt', chars: 0, attempt: 1, max: 0, batch: i + 2, batches: total });
-      }
-    }
-
-    if (bodies.length === 0) {
-      setAi({ kind: 'error', message: firstError ?? 'Gemini returned no cards.' });
-      return;
-    }
-    const merged = mergeCardBodies(bodies);
-    const missing = total - bodies.length + merged.skipped;
-    const firstDeck = parseJSON(merged.json).cards.find(c => c.deckName)?.deckName ?? 'Gemini import';
-    seed({
-      content: merged.json,
-      format: 'json',
-      deckName: uniqueDeckName(firstDeck, new Set(decks.map(d => d.name))),
+    // The job runs in the shared store, so it goes on if the learner opens
+    // another tab. The cards come back through the pending-import key.
+    void gen.start({
+      ownerKey: IMPORT_OWNER,
+      prompt: job.prompt,
+      items: job.items,
+      buildPrompt: job.buildPrompt,
+      batchable: job.auto,
+      minCards: job.auto ? job.items.length : 0,
+      openImportWhenDone: false,
     });
-    setAiNote({
-      clean: unclean === 0 && missing === 0,
-      attempts,
-      batches: total,
-      reason: missing > 0 ? `${missing} of ${total} batches were lost${stopReason ? `: ${stopReason}` : ''}` : stopReason,
-    });
-    setAi({ kind: 'idle' });
   }
 
   function clearAll() {
@@ -272,7 +225,7 @@ export default function ImportScreen(_props: ImportScreenProps) {
           </Button>
         </div>
 
-        <PromptGenerator enableAi aiBusy={ai.kind === 'running'} onSendToAi={job => void sendToGemini(job)} />
+        <PromptGenerator enableAi aiBusy={gen.busy} onSendToAi={sendToGemini} />
 
         {ai.kind === 'running' && (
           <ProgressStatus
@@ -280,6 +233,7 @@ export default function ImportScreen(_props: ImportScreenProps) {
             dots
             step={{ current: ai.batch, total: ai.batches }}
             count={{ value: ai.chars, unit: 'characters' }}
+            onCancel={gen.cancel}
             detail={ai.max > 0 ? `Attempt ${ai.attempt} of ${ai.max}` : undefined}
           />
         )}
@@ -289,7 +243,7 @@ export default function ImportScreen(_props: ImportScreenProps) {
             {ai.message === NO_API_KEY_ERROR && (
               <Button onClick={() => go('settings')}>Open Settings</Button>
             )}
-            <Button variant="ghost" onClick={() => setAi({ kind: 'idle' })}>Dismiss</Button>
+            <Button variant="ghost" onClick={gen.reset}>Dismiss</Button>
           </div>
         )}
         {aiNote && (

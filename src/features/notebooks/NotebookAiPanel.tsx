@@ -23,12 +23,13 @@ export default function NotebookAiPanel({ notebook, body, onInsertText, onClose 
   const toast = useToast();
   const contextKey = `notebook:${notebook.id}`;
   const assist = useNotebookAssist();
-  const quiz = useQuizGeneration();
-  const [mode, setMode] = useState<Mode>('summarize');
+  const quiz = useQuizGeneration(notebook.id);
+  // A quiz job of this note that outlived the screen (tab switch) shows again.
+  const [mode, setMode] = useState<Mode>(() => (quiz.state.kind === 'idle' ? 'summarize' : 'quiz'));
   const [question, setQuestion] = useState('');
 
   const mine = assist.state.kind !== 'idle' && assist.state.contextKey === contextKey ? assist.state : null;
-  const busy = assist.busy || quiz.state.kind === 'running';
+  const busy = assist.busy || quiz.busy;
 
   function summarize() {
     setMode('summarize');
@@ -141,11 +142,27 @@ export default function NotebookAiPanel({ notebook, body, onInsertText, onClose 
                 detail={quiz.state.max > 0 ? `Attempt ${quiz.state.attempt} of ${quiz.state.max}` : undefined}
                 step={{ current: quiz.state.batch, total: quiz.state.batches }}
                 count={{ value: quiz.state.liveCount, unit: 'cards so far' }}
+                onCancel={quiz.cancel}
               />
+            ) : quiz.state.kind === 'success' ? (
+              <div className="flex flex-col items-start gap-2">
+                <p className="m-0">
+                  {`${quiz.state.count} cards are ready. Check them on the Import screen before they are saved.${quiz.state.note ? ` ${quiz.state.note}` : ''}`}
+                </p>
+                <Button
+                  variant="filled"
+                  onClick={() => {
+                    quiz.reset();
+                    go('#import');
+                  }}
+                >
+                  Open Import
+                </Button>
+              </div>
             ) : (
               <p className="m-0">
-                {quiz.state.kind === 'success'
-                  ? `${quiz.state.count} cards are ready. Opening Import so you can check them.${quiz.state.note ? ` ${quiz.state.note}` : ''}`
+                {quiz.otherBusy
+                  ? 'A quiz for another note is being written. Wait for it to finish.'
                   : 'Turn this note into flashcards. You review them on the Import screen before they are saved.'}
               </p>
             )

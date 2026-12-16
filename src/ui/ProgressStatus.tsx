@@ -1,3 +1,4 @@
+import { Button } from './Button';
 import { cx } from './cx';
 
 export interface ProgressStatusProps {
@@ -14,6 +15,8 @@ export interface ProgressStatusProps {
   dots?: boolean;
   // `card` is a tinted box. `inline` sits inside a surface that already has one.
   variant?: 'card' | 'inline';
+  // Shows a Cancel button for a job the learner may stop.
+  onCancel?: () => void;
   className?: string;
 }
 
@@ -71,7 +74,7 @@ function Bar({ step, progress }: Pick<ProgressStatusProps, 'step' | 'progress'>)
 
 // One animated status for every long action: AI writing, word lookups, OCR.
 // The text carries the whole state, so the motion is decoration only.
-export function ProgressStatus({ label, step, progress, count, detail, dots, variant = 'card', className }: ProgressStatusProps) {
+export function ProgressStatus({ label, step, progress, count, detail, dots, variant = 'card', onCancel, className }: ProgressStatusProps) {
   const percent = progress
     ? Math.round((progress.done / Math.max(1, progress.total)) * 100)
     : step && step.total > 1
@@ -94,6 +97,11 @@ export function ProgressStatus({ label, step, progress, count, detail, dots, var
             <span key={count.value} className="ld-progress__count-value">{fmt(count.value)}</span>
             {count.unit}
           </span>
+        )}
+        {onCancel && (
+          <Button variant="outline" size="md" onClick={onCancel} className="ml-auto shrink-0">
+            Cancel
+          </Button>
         )}
       </div>
       <Bar step={step} progress={progress} />
