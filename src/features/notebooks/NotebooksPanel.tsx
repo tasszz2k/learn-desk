@@ -7,9 +7,7 @@ import { getAppState, setAppState, type LearnDeskKey } from '@/core/storage';
 import { buildHash } from '@/app/route';
 import { go } from '@/platform/nav';
 import { Button, ChevronDownIcon, CloseIcon, IconButton, cx, useToast, type MenuItem } from '@/ui';
-import { getGenerationState } from '@/features/import/aiGenerationStore';
 import { useDialogs } from './Dialogs';
-import { NOTEBOOK_OWNER_PREFIX } from './ai/useQuizGeneration';
 import FolderTree from './FolderTree';
 import NotebookAiPanel from './NotebookAiPanel';
 import NotebookEditor, { type NotebookEditorHandle } from './NotebookEditor';
@@ -48,24 +46,13 @@ const SIDEBAR_NOTEBOOK_KEY: LearnDeskKey = 'learndesk_sidebar_notebook';
 // stays open. A reload restores it from the URL hash.
 let lastOpenedId: string | null = null;
 
-// A quiz still being written wins over the last opened note: the learner who
-// comes back wants to see that progress, even if they browsed another note
-// before leaving.
-function runningQuizNotebookId(): string | null {
-  const gen = getGenerationState();
-  return gen.kind === 'running' && gen.ownerKey.startsWith(NOTEBOOK_OWNER_PREFIX)
-    ? gen.ownerKey.slice(NOTEBOOK_OWNER_PREFIX.length)
-    : null;
-}
-
 export function NotebooksPanel({ embedded = false, notebookId, className, ref }: NotebooksPanelProps) {
   const { notebooks, loaded, save, remove, moveFolder, restoreSamples } = useNotebooks();
   const toast = useToast();
   const dialog = useDialogs();
   const editorRef = useRef<NotebookEditorHandle | null>(null);
 
-  const [activeId, setActiveId] = useState<string | null>(notebookId ?? (embedded ? null : runningQuizNotebookId() ?? lastOpenedId),
-  );
+  const [activeId, setActiveId] = useState<string | null>(notebookId ?? (embedded ? null : lastOpenedId));
   const [bodyText, setBodyText] = useState('');
   // The body that belongs to activeId. Until getBody resolves, bodyText
   // still holds the previous notebook's text and must not reach the editor.
