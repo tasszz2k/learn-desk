@@ -9,6 +9,7 @@
 import { subscribe } from '@/platform/kvEvents';
 import { getAppState, getSettings, updateAppState, type LearnDeskKey } from '../storage';
 import { GEMINI_API_MODELS, STORAGE_KEYS, type GeminiModelChoice, type GeminiModelId } from '../types';
+import { parseApiKeys } from './keys';
 
 export type GeminiTier = 'pro' | 'flash' | 'flash-lite' | 'other';
 // 'stable' is only the moving alias (gemini-2.5-flash). Pinned builds
@@ -171,8 +172,10 @@ export const CATALOG_MODELS: readonly GeminiModelInfo[] = sortModels(
 );
 
 // FNV-1a. Only used to notice that the key changed; it is not a secret store.
+// The Settings field can hold several keys. The first one names the list, so
+// adding a spare key at the end does not refetch the model list.
 export function hashApiKey(apiKey: string): string {
-  const key = apiKey.trim();
+  const key = parseApiKeys(apiKey)[0] ?? '';
   if (!key) return '';
   let h = 0x811c9dc5;
   for (let i = 0; i < key.length; i++) {
@@ -344,15 +347,20 @@ export interface RefreshOptions {
 let inflight: Promise<RefreshResult> | null = null;
 
 async function doRefresh(opts: RefreshOptions): Promise<RefreshResult> {
-  const apiKey = ((await getSettings()).geminiApiKey || '').trim();
-  if (!apiKey) return { status: 'no-key' };
-  const keyHash = hashApiKey(apiKey);
+  const keys = parseApiKeys((await getSettings()).geminiApiKey);
+  if (keys.length === 0) return { status: 'no-key' };
+  const keyHash = hashApiKey(keys[0]);
   const now = opts.now ?? Date.now();
   if (!opts.force && !isCacheStale(await readModelCache(), keyHash, now)) return { status: 'fresh' };
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     return { status: 'error', error: 'You are offline.' };
   }
-  const result = await fetchModelList(apiKey, opts.fetchImpl);
+  // The list is the same for every key, so a dead or rate-limited first key
+  // must not block it. Try the keys in order and stop at the first answer.
+  let result = await fetchModelList(keys[0], opts.fetchImpl);
+  for (let i = 1; !result.ok && i < keys.length; i++) {
+    result = await fetchModelList(keys[i], opts.fetchImpl);
+  }
   if (!result.ok) return { status: 'error', error: result.error };
   // An empty list is more likely a broken response than Google removing
   // every model; keep the last good list.

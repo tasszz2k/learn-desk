@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { cx } from '@/ui';
+import { formatApiKeys, parseApiKeys } from '@/core/gemini/keys';
+import { Button, cx } from '@/ui';
 
 export function SectionTitle({ children }: { children: ReactNode }) {
   return <h1 className="m-0 font-serif text-[28px] font-semibold text-ink">{children}</h1>;
@@ -209,6 +210,122 @@ export function SecretField({
       >
         {revealed ? 'Hide' : 'Show'}
       </button>
+    </div>
+  );
+}
+
+// A list of secrets, one input box each, with an Add button. The value is
+// the stored form: one secret per line (see core/gemini/keys.ts).
+export function SecretListField({
+  id,
+  value,
+  onCommit,
+  placeholder,
+  addLabel = 'Add key',
+  itemLabel = 'Key',
+}: {
+  id?: string;
+  value: string;
+  onCommit: (v: string) => void;
+  placeholder?: string;
+  addLabel?: string;
+  itemLabel?: string;
+}) {
+  const toRows = (v: string) => {
+    const list = parseApiKeys(v);
+    return list.length > 0 ? list : [''];
+  };
+  const [rows, setRows] = useState(() => toRows(value));
+  const [seenValue, setSeenValue] = useState(value);
+  const [revealed, setRevealed] = useState(false);
+  const timer = useRef<number | null>(null);
+  const commitRef = useRef(onCommit);
+
+  useEffect(() => {
+    commitRef.current = onCommit;
+  });
+  useEffect(() => () => {
+    if (timer.current !== null) window.clearTimeout(timer.current);
+  }, []);
+
+  // Our own commits come back as `value`, equal to the rows, so only a real
+  // outside change (another tab, a backup import) replaces the rows. That
+  // keeps an empty row that was just added.
+  if (seenValue !== value) {
+    setSeenValue(value);
+    if (value !== formatApiKeys(rows.join('\n'))) setRows(toRows(value));
+  }
+
+  const save = (next: string[]) => {
+    if (timer.current !== null) window.clearTimeout(timer.current);
+    timer.current = null;
+    const formatted = formatApiKeys(next.join('\n'));
+    if (formatted !== value) commitRef.current(formatted);
+  };
+  const saveLater = (next: string[]) => {
+    if (timer.current !== null) window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => save(next), 600);
+  };
+
+  const edit = (index: number, text: string) => {
+    const next = rows.map((r, i) => (i === index ? text : r));
+    setRows(next);
+    saveLater(next);
+  };
+  // A pasted list ("a, b" or several lines) becomes one box per key.
+  const settle = () => {
+    const next = toRows(rows.join('\n'));
+    setRows(next);
+    save(next);
+  };
+  const remove = (index: number) => {
+    const left = rows.filter((_, i) => i !== index);
+    const next = left.length > 0 ? left : [''];
+    setRows(next);
+    save(next);
+  };
+
+  return (
+    <div className="flex w-full flex-col gap-2 @min-[600px]:w-[300px]">
+      {rows.map((row, i) => (
+        <div key={i} className="flex items-center gap-2">
+          <input
+            id={i === 0 ? id : undefined}
+            type={revealed ? 'text' : 'password'}
+            value={row}
+            onChange={e => edit(i, e.target.value)}
+            onBlur={settle}
+            placeholder={placeholder}
+            aria-label={`${itemLabel} ${i + 1}`}
+            autoComplete="off"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            className={cx(fieldClass, 'min-w-0 flex-1 font-mono text-[14px]')}
+          />
+          <button
+            type="button"
+            onClick={() => remove(i)}
+            aria-label={`Remove ${itemLabel.toLowerCase()} ${i + 1}`}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[20px] leading-none text-ink-2 hover:bg-chip"
+          >
+            &times;
+          </button>
+        </div>
+      ))}
+      <div className="flex items-center gap-2">
+        <Button onClick={() => setRows(r => [...r, ''])} disabled={rows[rows.length - 1] === ''}>
+          {addLabel}
+        </Button>
+        <button
+          type="button"
+          onClick={() => setRevealed(r => !r)}
+          aria-pressed={revealed}
+          className="h-11 rounded-full px-3 text-[14px] font-medium text-ink-2 hover:bg-chip"
+        >
+          {revealed ? 'Hide' : 'Show'}
+        </button>
+      </div>
     </div>
   );
 }

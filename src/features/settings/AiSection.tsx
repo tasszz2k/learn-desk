@@ -3,6 +3,7 @@ import { GEMINI_API_MODELS, STORAGE_KEYS, type GeminiAutoStrategy, type GeminiMo
 import {
   buildModelView,
   GEMINI_MODELS_KEY,
+  hashApiKey,
   isNewModel,
   readModelCache,
   refreshGeminiModels,
@@ -10,16 +11,17 @@ import {
   type GeminiModelCache,
   type GeminiModelView,
 } from '@/core/gemini/models';
-import { getUsage, MODEL_QUOTAS, pickModelFromUsage, quotaFor, type GeminiApiUsage } from '@/core/gemini/quota';
+import { formatApiKeys, parseApiKeys } from '@/core/gemini/keys';
+import { getUsageByKey, MODEL_QUOTAS, pickModelAndKey, quotaFor, type GeminiUsageByKey } from '@/core/gemini/quota';
 import { subscribe } from '@/platform/kvEvents';
 import { Button, Chip, Segmented, Select, useToast, type SelectOption } from '@/ui';
-import { FieldBox, Row, SecretField, SectionTitle, SettingsCard, TextArea } from './controls';
+import { FieldBox, Row, SecretListField, SectionTitle, SettingsCard, TextArea } from './controls';
 
-function useUsage(): GeminiApiUsage {
-  const [usage, setUsage] = useState<GeminiApiUsage>({});
+function useUsage(): GeminiUsageByKey {
+  const [usage, setUsage] = useState<GeminiUsageByKey>({});
   useEffect(() => {
     let alive = true;
-    const load = () => void getUsage().then(u => { if (alive) setUsage(u); }).catch(() => undefined);
+    const load = () => void getUsageByKey().then(u => { if (alive) setUsage(u); }).catch(() => undefined);
     load();
     const unsubscribe = subscribe(changes => {
       if (STORAGE_KEYS.GEMINI_API_USAGE in changes) load();
@@ -87,18 +89,23 @@ function modelOptions(view: GeminiModelView, now: number): SelectOption<GeminiMo
   });
 }
 
-function UsageToday({ usage }: { usage: GeminiApiUsage }) {
+// Calls and quota are summed over the configured keys: each key is its own
+// Google project with its own daily pool.
+function UsageToday({ usage, keyIds }: { usage: GeminiUsageByKey; keyIds: string[] }) {
+  const used = (id: string) => keyIds.reduce((sum, k) => sum + (usage[k]?.[id]?.dayCount ?? 0), 0);
+  const seen = new Set(keyIds.flatMap(k => Object.keys(usage[k] ?? {})));
   const ids = [
     ...GEMINI_API_MODELS.map(m => m.id as string),
-    ...Object.keys(usage).filter(id => (usage[id]?.dayCount ?? 0) > 0 && !GEMINI_API_MODELS.some(m => m.id === id)),
+    ...[...seen].filter(id => used(id) > 0 && !GEMINI_API_MODELS.some(m => m.id === id)),
   ];
+  const pools = Math.max(1, keyIds.length);
   return (
     <ul className="m-0 flex w-full list-none flex-col gap-1 p-0 font-mono text-[13px] text-ink-2 @min-[600px]:w-[300px]">
       {ids.map(id => (
         <li key={id} className="flex justify-between gap-3">
           <span className="truncate">{id}</span>
           <span className="shrink-0 text-ink">
-            {usage[id]?.dayCount ?? 0} / {quotaFor(id).rpd}
+            {used(id)} / {quotaFor(id).rpd * pools}
           </span>
         </li>
       ))}
@@ -114,7 +121,9 @@ export function AiSection({ settings, patch }: { settings: Settings; patch: (p: 
   const view = useMemo(() => buildModelView(cache, settings.geminiApiKey), [cache, settings.geminiApiKey]);
   const now = useMinuteClock();
   const resolved = resolvePreferred(settings.geminiPreferredModel, view);
-  const autoModel = pickModelFromUsage('auto', settings.geminiAutoStrategy, usage, now, view);
+  const keys = useMemo(() => parseApiKeys(settings.geminiApiKey), [settings.geminiApiKey]);
+  const keyIds = useMemo(() => keys.map(hashApiKey), [keys]);
+  const autoModel = pickModelAndKey('auto', settings.geminiAutoStrategy, usage, keyIds, now, view)?.model ?? null;
 
   async function refresh() {
     setRefreshing(true);
@@ -130,18 +139,22 @@ export function AiSection({ settings, patch }: { settings: Settings; patch: (p: 
       <SectionTitle>AI provider</SectionTitle>
       <SettingsCard>
         <Row
-          label="Gemini API key"
+          label="Gemini API keys"
           htmlFor="settings-gemini-key"
           hint={
             <>
-              Free key from <span className="font-mono text-[13px]">aistudio.google.com/app/apikey</span>. The notebook AI pane, Chat and quiz generation call the Gemini API with this key. Without a key, AI features ask you to add one here.
+              Free keys from <span className="font-mono text-[13px]">aistudio.google.com/app/apikey</span>. The notebook AI pane, Chat and quiz generation call the Gemini API with these keys. Without a key, AI features ask you to add one here.
+              <span className="mt-1 block">
+                Press Add key for each extra key. Each key needs its own Google project, because the free quota is per project. When a key reaches its limit, the next request uses another key.
+                {keys.length > 0 && <> {keys.length === 1 ? '1 key saved.' : `${keys.length} keys saved.`}</>}
+              </span>
             </>
           }
         >
-          <SecretField
+          <SecretListField
             id="settings-gemini-key"
             value={settings.geminiApiKey}
-            onCommit={v => patch({ geminiApiKey: v })}
+            onCommit={v => patch({ geminiApiKey: formatApiKeys(v) })}
             placeholder="AIza..."
           />
         </Row>
@@ -181,7 +194,7 @@ export function AiSection({ settings, patch }: { settings: Settings; patch: (p: 
           hint={
             view.authoritative && view.fetchedAt !== null
               ? `Last updated ${relativeTime(view.fetchedAt, now)}. New Gemini models show up here without an app update.`
-              : settings.geminiApiKey.trim()
+              : keys.length > 0
                 ? 'Built-in list. The newest models load from Google when the network is available.'
                 : 'Built-in list. Add an API key to load the newest models from Google.'
           }
@@ -224,8 +237,8 @@ export function AiSection({ settings, patch }: { settings: Settings; patch: (p: 
             placeholder={'Mother tongue: ...\nTarget language and level: ...\nGoal: ...\nFeedback style: ...'}
           />
         </div>
-        <Row label="API usage today" hint="Successful API calls per model on this iPad. Resets at 00:00 UTC." last>
-          <UsageToday usage={usage} />
+        <Row label="API usage today" hint="Successful API calls per model on this iPad, summed over all keys. Resets at 00:00 UTC." last>
+          <UsageToday usage={usage} keyIds={keyIds} />
         </Row>
       </SettingsCard>
     </>
